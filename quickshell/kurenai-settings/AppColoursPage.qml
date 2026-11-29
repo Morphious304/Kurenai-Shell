@@ -20,7 +20,8 @@ Page {
         { k: "spicetify", name: "Spicetify", what: "Spotify theme (needs Spicetify set up)." },
         { k: "pacsea",   name: "Pacsea",   what: "Package manager TUI colours (your theme.conf is saved and restored)." },
         { k: "lazygit",  name: "lazygit",  what: "Git TUI colours (a gui.theme block in config.yml)." },
-        { k: "firefox",  name: "Firefox",  what: "Browser look (CSS layer). Extra options appear below once attached." }
+        { k: "firefox",  name: "Firefox",  what: "Browser look (CSS layer). Extra options appear below once attached." },
+        { k: "cursor",   name: "Cursor",   what: "The Sumi cursor, rebuilt in the theme colours (needs rsvg-convert + xcursorgen and/or hyprcursor-util). The Hooks page switches it on for the session." }
     ]
     function isOn(k) { return attached.indexOf(k) >= 0; }
 

@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="9.2" fill="none" stroke="{{text}}" stroke-width="6.4"/><circle cx="16" cy="16" r="9.2" fill="none" stroke="{{bg}}" stroke-width="3.6"/><path d="M7.25 18.84 A9.2 9.2 0 1 1 21.66 23.25" fill="none" stroke="{{accent}}" stroke-width="3.2" stroke-linecap="round"/></svg>

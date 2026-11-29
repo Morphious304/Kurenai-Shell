@@ -18,7 +18,9 @@ Page {
         { k: "hypr", name: "Monitors and input", on: "enable-hypr", off: "disable-hypr",
           what: "Loads what the Display and input page generates. Switched on by its Apply button." },
         { k: "glass", name: "Glass (hyprglass plugin)", on: "enable-glass", off: "disable-glass",
-          what: "Loads the hyprglass plugin at every start and applies the KURENAI glass settings. Needs the plugin installed once: hyprpm add https://github.com/hyprnux/hyprglass, then hyprpm enable hyprglass. Check: kurenai-ctl glass-status." }
+          what: "Loads the hyprglass plugin at every start and applies the KURENAI glass settings. Needs the plugin installed once: hyprpm add https://github.com/hyprnux/hyprglass, then hyprpm enable hyprglass. Check: kurenai-ctl glass-status." },
+        { k: "cursor", name: "Cursor (Sumi)", on: "enable-cursor", off: "disable-cursor",
+          what: "The KURENAI ink-brush cursor for the whole session (Xcursor and hyprcursor), and it follows the wallpaper colours. Windows that are already open keep their old cursor until restarted. Check: kurenai-ctl cursor-status." }
     ]
 
     Card {

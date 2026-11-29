@@ -23,7 +23,7 @@ SDDM, PipeWire, NetworkManager, kitty. Other setups may work but were not tried.
 - [10. What is verified and what is not](#10-what-is-verified-and-what-is-not)
 
 Detail pages (in `docs/`): [LOCK-SCREEN](LOCK-SCREEN.md), [CLIPBOARD-AND-SYSMON](CLIPBOARD-AND-SYSMON.md),
-[LAUNCHER](LAUNCHER.md), [THEME](THEME.md) (wallpaper colours), [FIREFOX](FIREFOX.md), [SHORTCUTS-PAGE](SHORTCUTS-PAGE.md), [PANELS](PANELS.md), [GLASS](GLASS.md) (hyprglass plugin), [TROUBLESHOOTING](TROUBLESHOOTING.md),
+[LAUNCHER](LAUNCHER.md), [THEME](THEME.md) (wallpaper colours), [FIREFOX](FIREFOX.md), [SHORTCUTS-PAGE](SHORTCUTS-PAGE.md), [PANELS](PANELS.md), [CURSOR](CURSOR.md) (the Sumi cursor), [GLASS](GLASS.md) (hyprglass plugin), [TROUBLESHOOTING](TROUBLESHOOTING.md),
 [CHANGELOG](CHANGELOG.md).
 
 ---
@@ -104,15 +104,17 @@ kurenai/
 │   ├── kurenai-lock-supervisor   restarts the locker if it crashes (gives up after 4 crashes in 60 s)
 │   ├── kurenai-clip              clipboard-history engine (cliphist + wl-clipboard)
 │   ├── kurenai-sysmon            read-only system snapshot for the monitor panel
-│   └── kurenai-icons             finds icon files in every installed theme (launcher icons Qt cannot find); `kurenai-ctl icons-check`
+│   ├── kurenai-icons             finds icon files in every installed theme (launcher icons Qt cannot find); `kurenai-ctl icons-check`
+│   └── kurenai-cursor-build      builds the cursor theme (Xcursor + hyprcursor) from SVGs; used by `kurenai-ctl enable-cursor` and the cursor app colours
 ├── rofi/kurenai.rasi             Rofi theme (installed to ~/.config/rofi/themes/)
 ├── matugen/                      templates for wallpaper colours (installed to ~/.local/share/kurenai/matugen/)
-├── extras/                       app colour templates + renderer (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox; to ~/.local/share/kurenai/extras/)
+├── extras/                       app colour templates + renderer (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor; to ~/.local/share/kurenai/extras/)
 ├── hypr/                         all opt-in; only kurenai.lua is KURENAI's own
 │   ├── kurenai.lua               appearance (borders, gaps, rounding, shadow, motion)
 │   ├── kurenai-binds.lua         15 keybinds (launcher + its Run/Prime/Walls tabs, panels, lock, clipboard, monitor, shortcuts)
 │   ├── kurenai-autostart.lua     start the shell with the session
 │   ├── kurenai-lock.lua          lock-screen crash recovery + supervisor start
+│   ├── kurenai-cursor.lua        the Sumi cursor for the session (4 env variables + hyprctl setcursor); `kurenai-ctl enable-cursor`
 │   └── hypridle.kurenai.conf     SAMPLE only: lock on idle / before sleep
 ├── quickshell/
 │   ├── kurenai/                  the shell: `qs -c kurenai`
@@ -310,6 +312,7 @@ Quickshell reloads QML when you save a file, so most changes appear immediately.
 | To change | Edit | Notes |
 |---|---|---|
 | Colours that follow the wallpaper | Quick Settings, or `kurenai-ctl theme ...` | [docs/THEME.md](THEME.md) |
+| Cursor (Sumi, Xcursor + hyprcursor, optional) | `kurenai-ctl enable-cursor [SIZE]`, `disable-cursor`, `cursor-install`, `cursor-status` | [docs/CURSOR.md](CURSOR.md) |
 | Glass (hyprglass plugin, optional) | `kurenai-ctl enable-glass`, `glass-status`; `kurenai-conf set glassOpacity 72` | [docs/GLASS.md](GLASS.md) |
 | Firefox theme (opt-in) | `kurenai-ctl theme extra firefox on` | [docs/FIREFOX.md](FIREFOX.md) |
 | Fixed (built-in) colours | `~/.config/quickshell/kurenai/Theme.qml` | the `defaults` table; with wallpaper colours on, these are only the fallback. Roles: `bg surface raised panelBg`, `text text2 muted`, `accent accentText accentDeep teal rose amber`. Keep small red text on `accentText`, not `accent` (contrast) |
@@ -374,7 +377,7 @@ Nothing is deleted at any step; everything is moved aside or copied. Rofi, your 
 | Undo everything KURENAI added | `kurenai-ctl rollback` |
 | The same, and also put `hyprland.lua` back from the latest backup | `kurenai-ctl restore` |
 | Only stop the shell and bring your old notification daemon back | `kurenai-ctl notif-restore` |
-| Only remove one hook | `kurenai-ctl disable`, `disable-binds`, `disable-autostart`, `disable-lock` or `disable-glass` |
+| Only remove one hook | `kurenai-ctl disable`, `disable-binds`, `disable-autostart`, `disable-lock`, `disable-glass` or `disable-cursor` |
 | Stop it for now, keep everything installed | `kurenai-ctl stop` |
 
 `rollback` stops the shell and the locker, removes **all four** marked hook lines from `hyprland.lua`, restores the notification daemon

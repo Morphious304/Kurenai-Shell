@@ -129,3 +129,5 @@ See the table at the end of [FIREFOX.md](FIREFOX.md) (restart Firefox fully firs
 | yazi shows an error after attaching | run `kurenai-ctl theme extra yazi off` and send me the message |
 | "app colours not updated (the previous colours stay)" | the wallpaper's colours failed the terminal readability check; try `theme type vibrant` or `theme accent vermilion` |
 | Get back to my own look | `kurenai-ctl theme extra NAME off` (or `theme extras reset`); copies of your original files are in `~/.local/share/kurenai/extras/backup/` |
+| The Sumi cursor does not show, or only in some apps | The apps started before the cursor variables were set, or a Flatpak app cannot see `~/.local/share/icons`. Run `kurenai-ctl cursor-status`, log out and in; see [CURSOR](CURSOR.md) section 5 |
+| `enable-cursor` says the folder "was not made by KURENAI" | You already have a cursor theme folder named `Kurenai`; it is never replaced. Rename or move it, then run `enable-cursor` again |

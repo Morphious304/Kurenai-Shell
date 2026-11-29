@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# kurenai-cursor-build: turns a folder of cursor SVGs into a cursor theme, in BOTH formats, in one folder.
+#
+#   kurenai-cursor-build --svg DIR --shapes FILE --out DIR [--xcursor] [--hyprcursor] [--sizes "24 32 48 64 96"] [--name Kurenai]
+#
+#   --svg      folder with <shape>.svg (animated shapes: <shape>-00.svg, -01.svg, ...)
+#   --shapes   the table that says what each shape is (see below)
+#   --out      the theme folder to fill. Only the parts that are built are replaced:
+#                Xcursor    : cursors/ (real files + alias symlinks) and index.theme
+#                hyprcursor : manifest.hl and hyprcursors/*.hlc
+#   neither --xcursor nor --hyprcursor = both.
+#
+# Needs (each format only needs its own):  Xcursor: rsvg-convert (librsvg) and xcursorgen (xorg-xcursorgen)
+#                                          hyprcursor: hyprcursor-util (comes with the hyprcursor package Hyprland uses)
+# A format whose tool is missing is SKIPPED with a message (exit code 4); nothing is installed, nothing outside --out is written.
+#
+# shapes table, one shape per line, fields separated by "|", "#" starts a comment:
+#   name | xcursor file name | xcursor alias names (comma list) | hotspot x | hotspot y | frames (0 = still) | delay ms | extra hyprcursor names (comma list)
+# hotspots are in the 32x32 grid the SVGs are drawn on.
+set -u
+
+SVG="" SHAPES="" OUT="" WANT_X=0 WANT_H=0 SIZES="24 32 48 64 96" NAME="Kurenai"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --svg) SVG="${2:-}"; shift ;; --shapes) SHAPES="${2:-}"; shift ;; --out) OUT="${2:-}"; shift ;;
+    --xcursor) WANT_X=1 ;; --hyprcursor) WANT_H=1 ;; --sizes) SIZES="${2:-}"; shift ;; --name) NAME="${2:-}"; shift ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "kurenai-cursor-build: unknown option $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+[ "$WANT_X" = 0 ] && [ "$WANT_H" = 0 ] && { WANT_X=1; WANT_H=1; }
+[ -d "$SVG" ] && [ -f "$SHAPES" ] && [ -n "$OUT" ] || { echo "usage: kurenai-cursor-build --svg DIR --shapes FILE --out DIR [--xcursor] [--hyprcursor]" >&2; exit 1; }
+case "$NAME" in *[!A-Za-z0-9._-]*|"") echo "kurenai-cursor-build: bad theme name" >&2; exit 1 ;; esac
+for s in $SIZES; do case "$s" in *[!0-9]*|"") echo "kurenai-cursor-build: bad size $s" >&2; exit 1 ;; esac; done
+
+have() { command -v "$1" >/dev/null 2>&1; }
+mkdir -p "$OUT" || exit 1
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/kurenai-cursor.XXXXXX")" || exit 1
+trap 'rm -rf "$WORK"' EXIT
+RC=0
+
+# the shapes table without comments / blank lines
+TABLE="$WORK/table"
+grep -v '^[[:space:]]*\(#\|$\)' "$SHAPES" > "$TABLE"
+[ -s "$TABLE" ] || { echo "kurenai-cursor-build: empty shapes table" >&2; exit 1; }
+
+frame_file() {   # frame_file NAME INDEX FRAMES -> svg path
+  if [ "$3" -gt 0 ]; then printf '%s/%s-%02d.svg' "$SVG" "$1" "$2"; else printf '%s/%s.svg' "$SVG" "$1"; fi
+}
+
+# every SVG the table names must exist and look like an SVG
+while IFS='|' read -r name xname xalias hx hy frames delay over; do
+  n=$(( ${frames:-0} > 0 ? frames : 1 )); i=0
+  while [ "$i" -lt "$n" ]; do
+    f="$(frame_file "$name" "$i" "${frames:-0}")"
+    [ -s "$f" ] && grep -q '<svg' "$f" || { echo "kurenai-cursor-build: missing or empty SVG: $f" >&2; exit 1; }
+    i=$((i+1))
+  done
+done < "$TABLE"
+
+# ---------------------------------------------------------------- Xcursor
+build_xcursor() {
+  if ! have rsvg-convert || ! have xcursorgen; then
+    echo "xcursor: skipped (needs rsvg-convert [librsvg] and xcursorgen [xorg-xcursorgen]; missing: $(have rsvg-convert || printf 'rsvg-convert ')$(have xcursorgen || printf 'xcursorgen')"
+    return 4
+  fi
+  local png="$WORK/png" cur="$WORK/cursors" jobs=0 maxjobs=4 name xname xalias hx hy frames delay over n i s f px py cfg a count=0
+  mkdir -p "$png" "$cur"
+  while IFS='|' read -r name xname xalias hx hy frames delay over; do
+    n=$(( ${frames:-0} > 0 ? frames : 1 )); cfg="$WORK/$name.cfg"; : > "$cfg"
+    for s in $SIZES; do
+      px="$(awk -v h="$hx" -v s="$s" 'BEGIN{v=int(h*s/32+0.5); if(v>s-1)v=s-1; if(v<0)v=0; print v}')"
+      py="$(awk -v h="$hy" -v s="$s" 'BEGIN{v=int(h*s/32+0.5); if(v>s-1)v=s-1; if(v<0)v=0; print v}')"
+      i=0
+      while [ "$i" -lt "$n" ]; do
+        f="$(frame_file "$name" "$i" "${frames:-0}")"
+        rsvg-convert -w "$s" -h "$s" -o "$png/$name-$s-$i.png" "$f" &
+        jobs=$((jobs+1)); if [ "$jobs" -ge "$maxjobs" ]; then wait -n 2>/dev/null || wait; jobs=$((jobs-1)); fi
+        printf '%s %s %s %s' "$s" "$px" "$py" "$name-$s-$i.png" >> "$cfg"
+        [ "${frames:-0}" -gt 0 ] && printf ' %s' "${delay:-70}" >> "$cfg"
+        printf '\n' >> "$cfg"
+        i=$((i+1))
+      done
+    done
+  done < "$TABLE"
+  wait
+  while IFS='|' read -r name xname xalias hx hy frames delay over; do
+    # a PNG that did not render is a failed build, not a cursor with a hole in it
+    for p in $(awk '{print $4}' "$WORK/$name.cfg"); do [ -s "$png/$p" ] || { echo "xcursor: FAILED, rsvg-convert produced no $p" >&2; return 1; }; done
+    xcursorgen -p "$png" "$WORK/$name.cfg" "$cur/$xname" || { echo "xcursor: FAILED, xcursorgen on $name" >&2; return 1; }
+    count=$((count+1))
+  done < "$TABLE"
+  while IFS='|' read -r name xname xalias hx hy frames delay over; do
+    for a in $(printf '%s' "$xalias" | tr ',' ' '); do
+      [ "$a" = "$xname" ] && continue
+      [ -e "$cur/$a" ] || [ -L "$cur/$a" ] && { echo "xcursor: FAILED, name $a is used twice" >&2; return 1; }
+      ln -s "$xname" "$cur/$a"
+    done
+  done < "$TABLE"
+  printf '[Icon Theme]\nName=%s\nComment=KURENAI Sumi: ink-brush cursors with a bone edge and a vermilion hanko seal\nInherits=Adwaita\n' "$NAME" > "$WORK/index.theme"
+  # replace the old parts only now that the whole new set exists
+  rm -rf "$OUT/cursors"; mv "$cur" "$OUT/cursors" && cp "$WORK/index.theme" "$OUT/index.theme" || return 1
+  echo "xcursor: built $count cursors, $(find "$OUT/cursors" -type l | wc -l) alias names, sizes: $SIZES"
+  return 0
+}
+
+# ---------------------------------------------------------------- hyprcursor
+build_hyprcursor() {
+  if ! have hyprcursor-util; then
+    echo "hyprcursor: skipped (needs hyprcursor-util, part of the hyprcursor package)"
+    return 4
+  fi
+  local src="$WORK/hsrc" res="$WORK/hres" name xname xalias hx hy frames delay over n i f o
+  mkdir -p "$src/hyprcursors" "$res"
+  printf 'name = %s\ndescription = KURENAI Sumi: ink-brush cursors with a bone edge and a vermilion hanko seal\nversion = 1.0\nauthor = Kurenai\ncursors_directory = hyprcursors\n' "$NAME" > "$src/manifest.hl"
+  while IFS='|' read -r name xname xalias hx hy frames delay over; do
+    mkdir -p "$src/hyprcursors/$name"
+    n=$(( ${frames:-0} > 0 ? frames : 1 )); i=0
+    {
+      printf 'resize_algorithm = none\n'
+      awk -v x="$hx" -v y="$hy" 'BEGIN{printf "hotspot_x = %.4f\nhotspot_y = %.4f\n", x/32, y/32}'
+      for o in $(printf '%s' "$over" | tr ',' ' '); do printf 'define_override = %s\n' "$o"; done
+      while [ "$i" -lt "$n" ]; do
+        f="$(frame_file "$name" "$i" "${frames:-0}")"; cp "$f" "$src/hyprcursors/$name/$(basename "$f")"
+        if [ "${frames:-0}" -gt 0 ]; then printf 'define_size = 32, %s, %s\n' "$(basename "$f")" "${delay:-70}"; else printf 'define_size = 32, %s\n' "$(basename "$f")"; fi
+        i=$((i+1))
+      done
+    } > "$src/hyprcursors/$name/meta.hl"
+  done < "$TABLE"
+  hyprcursor-util --create "$src" -o "$res" > "$WORK/hyprcursor-util.log" 2>&1 </dev/null || { echo "hyprcursor: FAILED: $(tail -n 3 "$WORK/hyprcursor-util.log" | tr '\n' ' ')" >&2; return 1; }
+  [ -f "$res/theme_$NAME/manifest.hl" ] && [ -d "$res/theme_$NAME/hyprcursors" ] || { echo "hyprcursor: FAILED: hyprcursor-util wrote no theme_$NAME" >&2; return 1; }
+  n="$(find "$res/theme_$NAME/hyprcursors" -name '*.hlc' | wc -l)"
+  [ "$n" -gt 0 ] || { echo "hyprcursor: FAILED: no .hlc files" >&2; return 1; }
+  rm -rf "$OUT/hyprcursors"; cp "$res/theme_$NAME/manifest.hl" "$OUT/manifest.hl" && cp -r "$res/theme_$NAME/hyprcursors" "$OUT/hyprcursors" || return 1
+  echo "hyprcursor: built $n shapes"
+  return 0
+}
+
+if [ "$WANT_X" = 1 ]; then build_xcursor; r=$?; [ "$r" -eq 1 ] && exit 1; [ "$r" -eq 4 ] && RC=4; fi
+if [ "$WANT_H" = 1 ]; then build_hyprcursor; r=$?; [ "$r" -eq 1 ] && exit 1; [ "$r" -eq 4 ] && RC=4; fi
+printf 'kurenai-cursor-theme 1\n' > "$OUT/.kurenai-cursor"      # says "this folder is ours" (kurenai-ctl never replaces a folder without it)
+exit "$RC"

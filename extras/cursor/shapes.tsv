@@ -1,0 +1,22 @@
+# name | xcursor file | xcursor aliases | hotspot x | hotspot y | frames | delay ms | extra hyprcursor names   (hotspots in the 32 grid)
+default|left_ptr|default,arrow,top_left_arrow,context-menu|5|2.6|0|0|context-menu,left_ptr,arrow,top_left_arrow
+help|question_arrow|help,whats_this,dnd-ask|5|2.6|0|0|dnd-ask,question_arrow,whats_this
+pointer|hand2|pointer,hand,pointing_hand|13.2|3.2|0|0|hand2,hand,pointing_hand
+progress|left_ptr_watch|progress,half-busy|5|2.6|10|70|left_ptr_watch,half-busy
+wait|watch|wait,clock|16|16|10|70|watch,clock
+text|xterm|text,ibeam|16|16|0|0|xterm,ibeam
+vertical-text|vertical-text||16|16|0|0|
+crosshair|crosshair|cross,tcross,cell,plus|16|16|0|0|cell,cross,plus,tcross
+copy|dnd-copy|copy|5|2.6|0|0|dnd-copy
+alias|dnd-link|alias,link|5|2.6|0|0|dnd-link,link
+move|fleur|move,all-scroll,all-resize,size_all,dnd-move|16|16|0|0|all-scroll,all-resize,fleur,dnd-move,size_all
+no-drop|dnd-none|no-drop|5|2.6|0|0|dnd-none
+not-allowed|crossed_circle|not-allowed,forbidden,circle|16|16|0|0|crossed_circle,forbidden,circle
+grab|grab|hand1,openhand|16|16|0|0|hand1,openhand
+grabbing|grabbing|closedhand,fist|16|16|0|0|closedhand,fist
+ew-resize|sb_h_double_arrow|ew-resize,h_double_arrow,size_hor,col-resize,split_h,e-resize,w-resize,right_side,left_side|16|16|0|0|e-resize,w-resize,col-resize,sb_h_double_arrow,right_side,left_side,h_double_arrow,size_hor,split_h
+ns-resize|sb_v_double_arrow|ns-resize,v_double_arrow,size_ver,row-resize,split_v,n-resize,s-resize,top_side,bottom_side|16|16|0|0|n-resize,s-resize,row-resize,sb_v_double_arrow,top_side,bottom_side,v_double_arrow,size_ver,split_v
+nesw-resize|fd_double_arrow|nesw-resize,size_bdiag,ne-resize,sw-resize,top_right_corner,bottom_left_corner|16|16|0|0|ne-resize,sw-resize,fd_double_arrow,top_right_corner,bottom_left_corner,size_bdiag
+nwse-resize|bd_double_arrow|nwse-resize,size_fdiag,nw-resize,se-resize,top_left_corner,bottom_right_corner|16|16|0|0|nw-resize,se-resize,bd_double_arrow,top_left_corner,bottom_right_corner,size_fdiag
+zoom-in|zoom-in|zoom_in|12.6|12.6|0|0|zoom_in
+zoom-out|zoom-out|zoom_out|12.6|12.6|0|0|zoom_out

@@ -29,6 +29,9 @@ HOOK_LOCK='local ok_l, err_l = pcall(require, "kurenai-lock"); if not ok_l then 
 MARK_GLASS="KURENAI-GLASS-HOOK"
 HOOK_GLASS='local ok_g, err_g = pcall(require, "kurenai-glass"); if not ok_g then print("[kurenai] " .. tostring(err_g)) end -- KURENAI-GLASS-HOOK'
 
+MARK_CURSOR="KURENAI-CURSOR-HOOK"
+HOOK_CURSOR='local ok_c, err_c = pcall(require, "kurenai-cursor"); if not ok_c then print("[kurenai] " .. tostring(err_c)) end -- KURENAI-CURSOR-HOOK'
+
 NOTIFIERS="mako dunst swaync"
 
 die()   { printf 'kurenai-ctl: %s\n' "$*" >&2; exit 1; }
@@ -90,6 +93,10 @@ Usage: kurenai-ctl <command>
   disable-glass      remove that line
   glass-reset        clear the safety switch (glass.disabled) so glass may load again after a start that did not finish
   glass-status       read-only report: hook, plugin file, running plugin state, config errors, shell translucency
+  enable-cursor [SIZE]  the KURENAI "Sumi" cursor: installs the theme (Xcursor + hyprcursor), adds ONE marked line that sets it for the session, and makes it follow the wallpaper colours
+  disable-cursor     remove that line, stop following, put the previous cursor back in the running session
+  cursor-install     only copy the theme to ~/.local/share/icons/Kurenai (for the manual setup in docs/CURSOR.md); changes no config
+  cursor-status      read-only report: theme folder, both formats, hook, colours, size, tools, clashing cursor settings
   status [--json]    one machine-readable report: shell, lock, hooks, colours, tools (the settings window reads this)
 
  Shortcuts page
@@ -240,6 +247,131 @@ cmd_disable_autostart() { hook_remove "autostart" "$MARK_AUTO"; }
 # report; they never build or install the plugin (that is `hyprpm`, run by you, as your own user).
 cmd_enable_glass()  { hook_add    "glass" "$MARK_GLASS" "$HOOK_GLASS" "kurenai-glass.lua"; cmd_glass_status_short; }
 cmd_disable_glass() { hook_remove "glass" "$MARK_GLASS"; }
+
+# ------------------------------------------------------------------ cursor ("Sumi": ink-brush arrow, bone edge, red hanko seal)
+# One folder, ~/.local/share/icons/Kurenai, holds BOTH formats (cursors/ = Xcursor, hyprcursors/ + manifest.hl = hyprcursor).
+# kurenai-cursor.lua (the hook) sets the session to use it. As an "app colours" extra the cursor is rebuilt from the theme colours
+# whenever the wallpaper colours change (bin/kurenai-cursor-build does the work). Only this one folder is ever replaced, and only
+# when it carries our marker file (.kurenai-cursor): a theme of yours with the same name is never touched.
+CURSOR_NAME="Kurenai"
+CURSOR_SIZE_FILE="$STATE/cursor.size"
+CURSOR_PREV="$STATE/cursor.previous"           # what this session used before enable-cursor (for the live undo)
+CURSOR_SHIPPED="$STATE/cursor/Kurenai"         # the finished default-colour theme install.sh puts here
+cursor_dir()  { printf '%s' "${XDG_DATA_HOME:-$HOME/.local/share}/icons/$CURSOR_NAME"; }
+cursor_ours() { [ -f "$1/.kurenai-cursor" ]; }
+cursor_dir_ok() {   # the theme folder is absent or ours
+  local d; d="$(cursor_dir)"
+  [ ! -e "$d" ] || cursor_ours "$d" || { echo "cursor: $d exists and was not made by KURENAI, so it is left alone. Move or rename it, then run this again." >&2; return 1; }
+}
+cursor_size() {
+  local n; n="$(sed -n '1s/^[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$CURSOR_SIZE_FILE" 2>/dev/null)"
+  case "$n" in ''|*[!0-9]*) n=24 ;; esac
+  { [ "$n" -ge 8 ] && [ "$n" -le 128 ]; } 2>/dev/null || n=24
+  printf '%s' "$n"
+}
+# cursor_put SRC: replace the theme folder with a copy of SRC (new copy first, then swap, so a failure leaves the old theme in place)
+cursor_put() {
+  local dst base tmp old; dst="$(cursor_dir)"; base="$(dirname "$dst")"
+  cursor_dir_ok || return 1
+  mkdir -p "$base" || return 1
+  tmp="$base/.$CURSOR_NAME.new.$$"; old="$base/.$CURSOR_NAME.old.$$"
+  rm -rf "$tmp"; cp -a "$1" "$tmp" || { rm -rf "$tmp"; return 1; }
+  [ -e "$dst" ] && { mv "$dst" "$old" || { rm -rf "$tmp"; return 1; }; }
+  if ! mv "$tmp" "$dst"; then [ -e "$old" ] && mv "$old" "$dst"; rm -rf "$tmp"; return 1; fi
+  rm -rf "$old"
+  return 0
+}
+cursor_apply_live() {   # only when the hook is on: tell the running compositor
+  [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && have hyprctl || return 0
+  hook_active "$HYPR_DIR/hyprland.lua" "$MARK_CURSOR" || return 0
+  if hyprctl setcursor "$CURSOR_NAME" "$(cursor_size)" >/dev/null 2>&1; then echo "cursor: applied to the running session (windows that are already open keep their old cursor until they are restarted)"; fi
+}
+# Build both formats from the SVGs the theme step rendered, then install. A format whose tool is missing keeps its previous files.
+cursor_rebuild() {
+  local b svg="$STATE/cursor-svg" tbl="$EXTRAS_DIR/cursor/shapes.tsv" work="$STATE/next/cursor-theme" rc=0 dst; dst="$(cursor_dir)"
+  b="$(prog_path kurenai-cursor-build)"
+  [ -x "$b" ] || { echo "cursor: kurenai-cursor-build is not installed (re-run install.sh)" >&2; return 1; }
+  [ -f "$tbl" ] && [ -d "$svg" ] || { echo "cursor: no rendered cursor drawings yet (kurenai-ctl theme extras apply)" >&2; return 1; }
+  cursor_dir_ok || return 1
+  mkdir -p "$STATE/next"; rm -rf "$work"
+  if [ -d "$dst" ] && cursor_ours "$dst"; then cp -a "$dst" "$work"
+  elif [ -d "$CURSOR_SHIPPED" ]; then cp -a "$CURSOR_SHIPPED" "$work"
+  else mkdir -p "$work"; fi
+  "$b" --svg "$svg" --shapes "$tbl" --out "$work" || rc=$?
+  case "$rc" in 0|4) ;; *) echo "cursor: the build failed; the installed cursor theme is unchanged" >&2; rm -rf "$work"; return 1 ;; esac
+  cursor_put "$work" || { rm -rf "$work"; return 1; }
+  rm -rf "$work"
+  [ "$rc" = 4 ] && echo "cursor: one format was skipped (its tool is missing); its previous files are kept. kurenai-ctl cursor-status shows which."
+  cursor_apply_live
+  return 0
+}
+cursor_clashes() {   # cursor settings of your own, outside our module
+  grep -nE 'XCURSOR_(THEME|SIZE)|HYPRCURSOR_(THEME|SIZE)|setcursor' "$HYPR_DIR/hyprland.lua" "$HYPR_DIR"/*.lua 2>/dev/null | grep -v 'kurenai-cursor.lua' | grep -v 'KURENAI-CURSOR-HOOK' | sort -u
+}
+
+cmd_enable_cursor() {
+  local size="${1:-}" c
+  if [ -n "$size" ]; then
+    case "$size" in *[!0-9]*) die "the size is a whole number from 8 to 128 (24 is Hyprland's default), e.g.: kurenai-ctl enable-cursor 32" ;; esac
+    [ "$size" -ge 8 ] && [ "$size" -le 128 ] || die "the size is a whole number from 8 to 128"
+  fi
+  [ -f "$HYPR_DIR/hyprland.lua" ] || die "$HYPR_DIR/hyprland.lua not found (this setup targets the Lua config)"
+  [ -f "$HYPR_DIR/kurenai-cursor.lua" ] || die "kurenai-cursor.lua is not installed; run install.sh first"
+  cursor_dir_ok || die "nothing was changed"
+  mkdir -p "$STATE"
+  if [ ! -f "$CURSOR_PREV" ] && ! hook_active "$HYPR_DIR/hyprland.lua" "$MARK_CURSOR"; then
+    printf 'theme=%s\nsize=%s\n' "${XCURSOR_THEME:-}" "${XCURSOR_SIZE:-}" > "$CURSOR_PREV"
+  fi
+  [ -n "$size" ] && printf '%s\n' "$size" > "$CURSOR_SIZE_FILE"
+  c="$(cursor_clashes)"
+  if [ -n "$c" ]; then
+    echo "cursor: your config already sets a cursor in these places. Both run; kurenai-cursor.lua loads last, so the KURENAI cursor wins."
+    printf '%s\n' "$c" | sed 's/^/          /'
+  fi
+  # 1) the theme, rendered from the colours in use right now   2) attached, so it follows the wallpaper colours   3) the one hook line
+  cmd_theme_extra cursor on || die "could not install the cursor theme; hyprland.lua was not changed"
+  hook_add "cursor" "$MARK_CURSOR" "$HOOK_CURSOR" "kurenai-cursor.lua" || return 1
+  cursor_apply_live
+  echo "cursor: size $(cursor_size). New programs pick it up at once; the environment variables for everything else apply at your next login."
+  echo "        Check: kurenai-ctl cursor-status        Undo: kurenai-ctl disable-cursor"
+}
+cmd_disable_cursor() {
+  local pt ps
+  hook_remove "cursor" "$MARK_CURSOR"
+  extra_attached cursor && { cmd_theme_extra cursor off >/dev/null 2>&1 || true; echo "cursor: no longer follows the wallpaper colours (default colours restored)"; }
+  if [ -f "$CURSOR_PREV" ]; then
+    pt="$(sed -n 's/^theme=//p' "$CURSOR_PREV")"; ps="$(sed -n 's/^size=//p' "$CURSOR_PREV")"
+    if [ -n "$pt" ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && have hyprctl; then
+      case "$ps" in ''|*[!0-9]*) ps=24 ;; esac
+      hyprctl setcursor "$pt" "$ps" >/dev/null 2>&1 && echo "cursor: the running session is back on '$pt' ($ps)"
+    else
+      echo "cursor: the previous cursor comes back at your next login (this session did not report one to switch back to)."
+    fi
+    rm -f "$CURSOR_PREV"
+  fi
+  echo "cursor: the theme folder $(cursor_dir) is left in place (delete it yourself if you want it gone)."
+  return 0
+}
+cmd_cursor_install() {
+  [ -d "$CURSOR_SHIPPED" ] || die "the shipped cursor theme is missing in $CURSOR_SHIPPED (re-run install.sh)"
+  cursor_put "$CURSOR_SHIPPED" || die "nothing was changed"
+  echo "cursor: theme copied to $(cursor_dir) (Xcursor and hyprcursor in one folder). No config was changed."
+  echo "        Use it: kurenai-ctl enable-cursor      or by hand: docs/CURSOR.md"
+}
+cmd_cursor_status() {
+  local d n a h c; d="$(cursor_dir)"
+  echo "KURENAI cursor (Sumi)"
+  echo "  theme folder   $d  [$( [ -d "$d" ] && { cursor_ours "$d" && echo 'ours' || echo 'NOT made by KURENAI: left alone'; } || echo 'not installed (kurenai-ctl cursor-install)')]"
+  if [ -d "$d/cursors" ]; then n="$(find "$d/cursors" -type f | wc -l)"; a="$(find "$d/cursors" -type l | wc -l)"; echo "  Xcursor        $n cursors + $a alias names, sizes: $(ls "$d/cursors" >/dev/null 2>&1 && echo 24-96)"; else echo "  Xcursor        missing"; fi
+  if [ -d "$d/hyprcursors" ]; then h="$(find "$d/hyprcursors" -name '*.hlc' | wc -l)"; echo "  hyprcursor     $h shapes (manifest.hl: $([ -f "$d/manifest.hl" ] && echo yes || echo MISSING))"; else echo "  hyprcursor     missing"; fi
+  echo "  hook           $(hook_active "$HYPR_DIR/hyprland.lua" "$MARK_CURSOR" && echo 'active (sets the session cursor)' || echo 'off (kurenai-ctl enable-cursor)')"
+  echo "  size           $(cursor_size)$([ -f "$CURSOR_SIZE_FILE" ] || echo ' (default)')"
+  echo "  follows theme  $(extra_attached cursor && echo yes || echo no)   colours now: $(theme_enabled && grep -q '"enabled": true' "$THEME_PAL" 2>/dev/null && echo 'from the wallpaper' || echo 'built-in KURENAI colours')"
+  echo "  recolouring    Xcursor: $(have rsvg-convert && have xcursorgen && echo 'can' || echo "cannot (needs: $(have rsvg-convert || printf 'rsvg-convert ')$(have xcursorgen || printf 'xcursorgen'))")   hyprcursor: $(have hyprcursor-util && echo can || echo 'cannot (needs hyprcursor-util)')"
+  echo "  this shell     XCURSOR_THEME=${XCURSOR_THEME:-unset}  XCURSOR_SIZE=${XCURSOR_SIZE:-unset}  HYPRCURSOR_THEME=${HYPRCURSOR_THEME:-unset}"
+  c="$(cursor_clashes)"; [ -n "$c" ] && { echo "  your own cursor settings (they run too; the KURENAI line loads last):"; printf '%s\n' "$c" | sed 's/^/    /'; }
+  return 0
+}
 
 glass_state() { printf '%s' "${XDG_STATE_HOME:-$HOME/.local/state}/kurenai"; }
 # Clears the safety switch kurenai-glass-start sets after a start that did not finish, so glass may load again.
@@ -758,14 +890,14 @@ theme_restore_defaults_part() {
   return 0
 }
 
-# ------------------------------------------------------------------ app colours ("extras"): kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox
+# ------------------------------------------------------------------ app colours ("extras"): kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor
 # Each extra is a few templates (~/.local/share/kurenai/extras/<name>/) filled from the SAME colours the shell uses
 # (palette.json, or the built-in KURENAI colours when wallpaper colours are off), so apps and shell always match.
 #   theme extra <name> on   : one-time setup (a marked block / one setting in that app's own config, after a backup), then colours
 #   theme extra <name> off  : undo that setup and delete the generated files: the app goes back to your own look
 #   theme extras            : state of all of them        theme extras reset : detach every extra
 # Generated files are only ever written to places named in the extra's MANIFEST.
-EXTRAS_ALL="kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox"
+EXTRAS_ALL="kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor"
 EXTRAS_DIR="$STATE/extras"
 
 extra_known()    { case " $EXTRAS_ALL " in *" $1 "*) return 0 ;; esac; return 1; }
@@ -895,6 +1027,7 @@ EOT
 
 # ---- one extra: fill its templates and put the results where they belong. Sets EX_CHANGED=1 if anything changed.
 EX_CHANGED=0
+EX_FAIL=0      # set when an extra's reload step failed (only the cursor build can: it is the one that runs programs)
 extra_post_qt() {   # make the number of colours match what this machine's qt6ct/qt5ct ships (a different count is ignored by qt)
   local f="$1" tpl="$2" dir sample n
   case "$tpl" in qt6ct*) dir=/usr/share/qt6ct/colors ;; *) dir=/usr/share/qt5ct/colors ;; esac
@@ -938,6 +1071,7 @@ extra_reload() {   # only when the colours really changed; never fails
   case "$1" in
     kitty) have pkill && pkill -USR1 -x kitty 2>/dev/null ;;
     btop)  have pkill && pkill -USR2 -x btop 2>/dev/null ;;
+    cursor) cursor_rebuild || EX_FAIL=1 ;;
     gtk)   if have gsettings && [ "$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)" = "'adw-gtk3-dark'" ]; then
              gsettings set org.gnome.desktop.interface gtk-theme '' 2>/dev/null; gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark 2>/dev/null
            fi ;;
@@ -963,6 +1097,22 @@ theme_extras_apply() {   # [auto]  auto = respect `theme extras follow off`
 
 # ---- one-time setup per extra (what `theme extra NAME on` does besides writing colours) -------------------------------
 ex_need() { have "$1" || die "$1 is not installed ($2). Nothing was changed."; }
+extra_setup_cursor() {
+  local x=0 h=0
+  have rsvg-convert && have xcursorgen && x=1
+  have hyprcursor-util && h=1
+  [ "$x$h" != 00 ] || die "the cursor cannot be recoloured here: it needs rsvg-convert + xcursorgen (Xcursor) or hyprcursor-util (hyprcursor), and neither is installed. Nothing was changed. (kurenai-ctl cursor-install gives you the default colours without them.)"
+  [ -x "$(prog_path kurenai-cursor-build)" ] || die "kurenai-cursor-build is not installed (re-run install.sh). Nothing was changed."
+  cursor_dir_ok >&2 || die "nothing was changed"
+  echo "  cursor theme: $(cursor_dir), rebuilt from the theme colours whenever they change."
+  echo "  Xcursor: $([ "$x" = 1 ] && echo 'will follow' || echo 'will NOT follow (needs rsvg-convert and xcursorgen)')   hyprcursor: $([ "$h" = 1 ] && echo 'will follow' || echo 'will NOT follow (needs hyprcursor-util)')"
+}
+extra_teardown_cursor() {   # stop following: back to the default colours; the drawings cache goes
+  rm -rf "$STATE/cursor-svg"
+  [ -d "$(cursor_dir)" ] && cursor_ours "$(cursor_dir)" && [ -d "$CURSOR_SHIPPED" ] && { cursor_put "$CURSOR_SHIPPED" && cursor_apply_live; }
+  return 0
+}
+
 extra_setup_kitty() {
   ex_need kitty "sudo pacman -S kitty"
   local f="$CFG/kitty/kitty.conf" c; c="$(mktemp "$STATE/next/blk.XXXXXX")"
@@ -1338,11 +1488,11 @@ cmd_theme_extras() {
   local act="${1:-status}"; [ $# -gt 0 ] && shift
   case "$act" in
     status)
-      echo "app colours (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox)   follow wallpaper changes: $([ "$(theme_get extras_follow 1)" = 1 ] && echo yes || echo no)"
+      echo "app colours (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor)   follow wallpaper changes: $([ "$(theme_get extras_follow 1)" = 1 ] && echo yes || echo no)"
       echo "  colours now: $(theme_enabled && grep -q '"enabled": true' "$THEME_PAL" 2>/dev/null && echo 'from the wallpaper' || echo 'built-in KURENAI colours')"
       local x app state files d n
       for x in $EXTRAS_ALL; do
-        case "$x" in gtk) app="gsettings" ;; qt) app="qt6ct" ;; *) app="$x" ;; esac
+        case "$x" in gtk) app="gsettings" ;; qt) app="qt6ct" ;; cursor) app="rsvg-convert" ;; *) app="$x" ;; esac
         state="off"; extra_attached "$x" && state="ATTACHED"
         n=0; files=0; for d in $(extra_dests "$x"); do n=$((n+1)); [ -e "$d" ] && files=$((files+1)); done
         printf '  %-10s %-9s app: %-9s files: %s/%s\n' "$x" "$state" "$(have "$app" && echo found || echo missing)" "$files" "$n"
@@ -1370,8 +1520,9 @@ cmd_theme_extra() {
       extra_attach "$name"
       local tok="$STATE/next/tokens.eff" err
       if ! err="$(extras_make_tokens "$tok" 2>&1)"; then die "colours are not readable enough to apply: $(printf '%s' "$err" | head -n 2 | tr '\n' ';')"; fi
-      EX_CHANGED=0; extra_render "$name" "$tok" || return 1
+      EX_CHANGED=0; EX_FAIL=0; extra_render "$name" "$tok" || return 1
       extra_reload "$name"
+      [ "$EX_FAIL" = 0 ] || { echo "$name: attached, but it could not be built (see above); what was installed before stays. It is tried again at the next colour change." >&2; return 1; }
       echo "$name: ON ($(theme_enabled && echo 'wallpaper colours' || echo 'built-in KURENAI colours'; ))"
       ;;
     off)
@@ -1591,7 +1742,7 @@ cmd_status() {
   if [ "${1:-}" != "--json" ]; then
     echo "shell:  $(shell_running && echo "running (pid $(shell_pids | tr '\n' ' '))" || echo stopped)"
     echo "lock:   $(lock_running && echo "running, $(lock_state)" || echo stopped)"
-    local m n; for m in THEME:enable BINDS:binds AUTO:autostart LOCK:lock HYPR:hypr GLASS:glass; do
+    local m n; for m in THEME:enable BINDS:binds AUTO:autostart LOCK:lock HYPR:hypr GLASS:glass CURSOR:cursor; do
       n="MARK_${m%%:*}"; printf 'hook %-10s %s\n' "${m##*:}" "$(hook_active "$HYPR_DIR/hyprland.lua" "${!n}" && echo active || echo off)"
     done
     echo "(machine-readable: kurenai-ctl status --json)"; return 0
@@ -1602,10 +1753,10 @@ cmd_status() {
   for p in $pids; do [ "$first" = 1 ] || printf ', '; first=0; printf '%s' "$p"; done
   printf ']},\n'
   printf '  "lock": {"running": %s, "state": "%s"},\n' "$(jbool lock_running)" "$(lock_state | head -1 | jclean)"
-  printf '  "hooks": {"theme": %s, "binds": %s, "autostart": %s, "lock": %s, "hypr": %s, "glass": %s},\n' \
+  printf '  "hooks": {"theme": %s, "binds": %s, "autostart": %s, "lock": %s, "hypr": %s, "glass": %s, "cursor": %s},\n' \
     "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_THEME")" "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_BINDS")" \
     "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_AUTO")" "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_LOCK")" \
-    "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_HYPR")" "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_GLASS")"
+    "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_HYPR")" "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_GLASS")" "$(jbool hook_active "$HYPR_DIR/hyprland.lua" "$MARK_CURSOR")"
   printf '  "theme": {"enabled": %s, "type": "%s", "contrast": "%s", "accent": "%s", "hypr": %s, "rofi": %s, "extrasFollow": %s, "extras": [' \
     "$(jbool theme_enabled)" "$(theme_get type tonal-spot | jclean)" "$(theme_get contrast 0 | jclean)" "$(theme_get accent wallpaper | jclean)" \
     "$([ "$(theme_get hypr 1)" = 1 ] && echo true || echo false)" "$([ "$(theme_get rofi 1)" = 1 ] && echo true || echo false)" \
@@ -1854,7 +2005,7 @@ move_aside() {
   local dest="$STATE/removed-$(stamp)"
   mkdir -p "$dest"
   local f
-  for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-lock.lua kurenai-hypr.lua kurenai-glass.lua; do
+  for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-lock.lua kurenai-hypr.lua kurenai-glass.lua kurenai-cursor.lua; do
     [ -e "$HYPR_DIR/$f" ] && mv "$HYPR_DIR/$f" "$dest/"
   done
   [ -d "$QS_DIR/kurenai" ] && mv "$QS_DIR/kurenai" "$dest/quickshell-kurenai"
@@ -1873,6 +2024,7 @@ cmd_rollback() {
   cmd_disable_binds
   cmd_disable_hypr
   cmd_disable_glass
+  cmd_disable_cursor
   cmd_disable
   move_aside
   reload_hypr
@@ -1918,6 +2070,9 @@ cmd_validate() {
     hook_active "$HYPR_DIR/hyprland.lua" "$MARK_BINDS" && ok "binds hook active"      || warn "binds hook not active (kurenai-ctl binds-check, then enable-binds)"
     hook_active "$HYPR_DIR/hyprland.lua" "$MARK_AUTO"  && ok "autostart hook active"  || warn "autostart hook not active (enable only after the shell works)"
     hook_active "$HYPR_DIR/hyprland.lua" "$MARK_HYPR"  && ok "display/input hook active" || ok "display/input hook not active (only needed if you use kurenai-hypr)"
+    if hook_active "$HYPR_DIR/hyprland.lua" "$MARK_CURSOR"; then
+      { [ -d "$(cursor_dir)/cursors" ] && [ -d "$(cursor_dir)/hyprcursors" ]; } && ok "cursor hook active, theme installed in both formats" || bad "cursor hook is active but the theme in $(cursor_dir) is missing or incomplete (kurenai-ctl cursor-status; fix: kurenai-ctl cursor-install)"
+    else ok "cursor hook not active (optional: kurenai-ctl enable-cursor)"; fi
     hook_active "$HYPR_DIR/hyprland.lua" "$MARK_GLASS" && ok "glass hook active (kurenai-ctl glass-status for details)" || ok "glass hook not active (optional: hyprglass plugin, kurenai-ctl enable-glass)"
   fi
   if [ -f "$DESKTOP_FILE" ]; then
@@ -1955,7 +2110,7 @@ cmd_validate() {
 
   echo "Lua syntax"
   if have luac; then
-    for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-hypr.lua kurenai-glass.lua; do
+    for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-hypr.lua kurenai-glass.lua kurenai-cursor.lua; do
       [ -f "$HYPR_DIR/$f" ] && { luac -p "$HYPR_DIR/$f" 2>/dev/null && ok "$f parses" || bad "$f has a syntax error"; }
     done
   else warn "luac not installed; skipping syntax check (optional)"; fi
@@ -2199,6 +2354,10 @@ case "${1:-}" in
   disable-glass)     cmd_disable_glass ;;
   glass-status)      cmd_glass_status ;;
   glass-reset)       cmd_glass_reset ;;
+  enable-cursor)     shift; cmd_enable_cursor "$@" ;;
+  disable-cursor)    cmd_disable_cursor ;;
+  cursor-install)    cmd_cursor_install ;;
+  cursor-status)     cmd_cursor_status ;;
   enable-hypr)       cmd_enable_hypr ;;
   disable-hypr)      cmd_disable_hypr ;;
   icons-check)       cmd_icons_check ;;

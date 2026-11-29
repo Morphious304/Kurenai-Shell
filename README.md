@@ -87,7 +87,8 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 | **Lock screen** | A separate process with a crash supervisor, password and optional fingerprint |
 | **Settings app** | 15 pages: Overview, Colours, App colours, Wallpaper, Launcher, Rofi, Bar and panels, Notifications, Clipboard, Keybinds, Startup and hooks, Lock screen, Display and input, Backup and restore, Logs and checks |
 | **Wallpaper colours** | [matugen](https://github.com/InioX/matugen) recolours the shell, lock screen, Rofi and window borders from your wallpaper |
-| **App colours** | kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Pacsea, lazygit and Firefox can follow the same palette, each one only when you attach it |
+| **App colours** | kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Pacsea, lazygit, Firefox and the cursor can follow the same palette, each one only when you attach it |
+| **Cursor** (optional) | The **Sumi** ink-brush cursor in **Xcursor and hyprcursor**, 21 shapes. It follows the wallpaper colours. `kurenai-ctl enable-cursor` |
 | **Glass** (optional, experimental) | Blur and edge light behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin |
 
 Everything optional degrades on its own: a missing tool hides or explains that one control instead of breaking the shell.
@@ -254,6 +255,25 @@ Quickshell reloads QML when you save, so most edits show up straight away. The p
 
 ---
 
+## Cursor (optional)
+
+<p align="center"><img src="assets/cursor-sumi.jpg" alt="The Sumi cursor: all 21 shapes, four palette variants, real sizes" width="100%"></p>
+
+**Sumi (墨)**: an ink-brush arrow, a thin bone edge so it reads on dark and light, and one small red hanko seal. Both formats live in one folder, `~/.local/share/icons/Kurenai`: **hyprcursor** (vector, sharp at any scale, used by Hyprland itself) and **Xcursor** (XWayland, GTK, Qt, Electron, Firefox).
+
+```bash
+kurenai-ctl enable-cursor            # or: enable-cursor 32   (size, default 24)
+kurenai-ctl cursor-status            # read-only check
+kurenai-ctl disable-cursor           # undo
+```
+
+- **Follows the shell theme.** Body, edge and seal take the shell's `bg`, `text` and `accent` colours, so a new wallpaper recolours the cursor too (rebuilt in a few seconds; windows that are already open keep the old one until restarted). `theme accent vermilion` keeps the seal red.
+- **Opt-in.** One marked line in `hyprland.lua` (backup first). A folder called `Kurenai` that is not ours is never touched. Recolouring needs `rsvg-convert` + `xcursorgen` (Xcursor) and/or `hyprcursor-util` (hyprcursor); without them you still get the default colours.
+- **By hand.** Step-by-step for Xcursor and for hyprcursor, GTK, Qt and Flatpak notes, and how to rebuild it from the SVGs: [docs/CURSOR.md](docs/CURSOR.md).
+- **Checked** in a sandbox: both formats load in the real libXcursor and libhyprcursor (all 36 Hyprland shape names resolve), the hook is accepted by a real Hyprland 0.57. **Not** run on a live desktop session yet.
+
+---
+
 ## Glass (optional, and experimental)
 
 Blur, a thin edge light and grain behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin.
@@ -314,6 +334,7 @@ If something misbehaves, start with `kurenai-ctl validate`, then [docs/TROUBLESH
 | [FIREFOX](docs/FIREFOX.md) | the Firefox theme |
 | [LOCK-SCREEN](docs/LOCK-SCREEN.md) | how the lock works, and how to get out if it misbehaves |
 | [PANELS](docs/PANELS.md) · [CLIPBOARD-AND-SYSMON](docs/CLIPBOARD-AND-SYSMON.md) · [SHORTCUTS-PAGE](docs/SHORTCUTS-PAGE.md) | the individual panels |
+| [CURSOR](docs/CURSOR.md) | the Sumi cursor: quick way, by hand (Xcursor and hyprcursor), follows the theme |
 | [GLASS](docs/GLASS.md) | the optional hyprglass module |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | symptoms and fixes |
 | [CHANGELOG](docs/CHANGELOG.md) | what changed, newest first |
