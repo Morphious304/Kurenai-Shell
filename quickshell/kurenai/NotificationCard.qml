@@ -23,8 +23,8 @@ Rectangle {
     readonly property string iconSrc: {
         if (!alive || !notif.appIcon) return "";
         const i = notif.appIcon;
-        if (i.startsWith("/") || i.startsWith("file:") || i.startsWith("image:")) return i;
-        return Quickshell.iconPath(i);
+        if (i.startsWith("file:") || i.startsWith("image:")) return i;
+        return IconResolver.source(i);        // "/abs/path", Qt's theme, then every installed theme
     }
 
     readonly property var actionList: {

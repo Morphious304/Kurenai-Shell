@@ -59,6 +59,7 @@ Singleton {
     readonly property int runHistoryMax: _i("runHistoryMax", 50)
     // Prime tab: the wrapper that sends an app to the NVIDIA GPU (package `nvidia-prime` on Arch).
     readonly property string primeCommand: _s("primeCommand", "prime-run")
+    readonly property string iconTheme: _s("iconTheme", "")             // icon theme tried first by the launcher; "" = detect (Rofi, qt6ct, GTK)
     // Walls tab: every image under these folders, subfolders included. "~" means your home folder.
     readonly property var wallpaperDirs: _l("wallpaperDirs", ["~/Pictures/Wallpapers"])
     readonly property var wallpaperExtensions: _l("wallpaperExtensions", ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tga", "tiff"])

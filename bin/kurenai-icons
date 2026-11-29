@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# kurenai-icons: find the icon FILE for an icon NAME by looking in every installed icon theme, the way Rofi does.
+#
+# Why this exists: Quickshell looks an icon up in ONE theme (the one Qt is set to, or hicolor when no Qt theme is set for
+# the shell). An icon that only another theme ships (Adwaita, elementary, Papirus ...) then shows as the magenta/black
+# "missing" checkerboard, while Rofi finds it. The launcher asks this script for the names Qt could not find.
+#
+#   kurenai-icons [--theme NAME] [--explain] NAME...   print "NAME<TAB>/path/to/file" for each icon found (nothing for the rest)
+#   kurenai-icons --scan                               check every icon your installed apps ask for; list the ones nothing has
+#   kurenai-icons --themes                             the order the themes are tried in, and why
+#
+# Order: --theme, $KURENAI_ICON_THEME, your Rofi `icon-theme`, qt6ct / qt5ct, GTK 3 / 4 settings, gsettings, Adwaita,
+# hicolor, then every other theme that is installed, then /usr/share/pixmaps. Each theme's own `Inherits=` parents follow it.
+# Within a theme the file closest to 32 px wins (scalable first, then the smallest size above 32).
+#
+# Read-only: it lists files and reads a few settings files. It never writes anything, needs no root, and treats every name as
+# data (a name with anything but letters, digits and . _ + @ - is ignored).
+set -u
+export LC_ALL=C
+
+usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
+
+MODE=resolve; PREF=""; EXPLAIN=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --theme)   PREF="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
+    --scan)    MODE=scan; shift ;;
+    --themes)  MODE=themes; shift ;;
+    --explain) EXPLAIN=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --)        shift; break ;;
+    -*)        echo "kurenai-icons: unknown option: $1 (try --help)" >&2; exit 2 ;;
+    *)         break ;;
+  esac
+done
+
+# ---- where icons can live -------------------------------------------------------------------------------------------
+DATA_HOME="${XDG_DATA_HOME:-${HOME:-/nonexistent}/.local/share}"
+ICON_ROOTS=(); PIX_ROOTS=(); APP_DIRS=()
+in_list() { local x v="$1"; shift; for x in "$@"; do [ "$x" = "$v" ] && return 0; done; return 1; }
+add_dir() {   # add_dir ARRAYNAME DIR
+  local d="${2%/}"; [ -d "$d" ] || return 0
+  case "$1" in
+    icon) in_list "$d" "${ICON_ROOTS[@]:-}" || ICON_ROOTS+=("$d") ;;
+    pix)  in_list "$d" "${PIX_ROOTS[@]:-}"  || PIX_ROOTS+=("$d") ;;
+    app)  in_list "$d" "${APP_DIRS[@]:-}"   || APP_DIRS+=("$d") ;;
+  esac
+}
+add_dir icon "${HOME:-/nonexistent}/.icons"
+add_dir icon "$DATA_HOME/icons"; add_dir pix "$DATA_HOME/pixmaps"; add_dir app "$DATA_HOME/applications"
+IFS=: read -r -a _dd <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# the shell can be started with a thin environment, so the usual places are always looked at too
+for d in "${_dd[@]:-}" /usr/local/share /usr/share "${HOME:-/nonexistent}/.local/share/flatpak/exports/share" /var/lib/flatpak/exports/share; do
+  [ -n "$d" ] || continue
+  add_dir icon "$d/icons"; add_dir pix "$d/pixmaps"; add_dir app "$d/applications"
+done
+
+# ---- which themes, in which order ---------------------------------------------------------------------------------------
+ORDER=(); WHY=()
+inherits_of() {
+  local r f
+  for r in "${ICON_ROOTS[@]:-}"; do
+    f="$r/$1/index.theme"
+    [ -r "$f" ] && { sed -n 's/^Inherits=//p' "$f" | head -1 | tr ',' '\n'; return; }
+  done
+}
+push_theme() {   # push_theme NAME [REASON]
+  local t="$1" i
+  t="${t//\"/}"; t="${t//\'/}"; t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"
+  [ -n "$t" ] || return 0
+  case "$t" in */*|*..*) return 0 ;; esac
+  in_list "$t" "${ORDER[@]:-}" && return 0
+  ORDER+=("$t"); WHY+=("${2:-parent theme}")
+  while IFS= read -r i; do [ -n "$i" ] && push_theme "$i" "inherited"; done < <(inherits_of "$t")
+}
+conf_val() {   # conf_val FILE KEY  (KEY = or : VALUE, a trailing ; is dropped)
+  [ -r "$1" ] || return 0
+  sed -n "s/^[[:space:]]*$2[[:space:]]*[=:][[:space:]]*//p" "$1" | head -1 | sed 's/[;[:space:]]*$//'
+}
+CFG="${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}"
+push_theme "$PREF" "--theme"
+push_theme "${KURENAI_ICON_THEME:-}" "\$KURENAI_ICON_THEME"
+push_theme "$(conf_val "$CFG/rofi/config.rasi" 'icon-theme')" "your Rofi icon-theme"
+push_theme "$(conf_val "$CFG/qt6ct/qt6ct.conf" 'icon_theme')" "qt6ct"
+push_theme "$(conf_val "$CFG/qt5ct/qt5ct.conf" 'icon_theme')" "qt5ct"
+push_theme "$(conf_val "$CFG/gtk-3.0/settings.ini" 'gtk-icon-theme-name')" "GTK 3 settings"
+push_theme "$(conf_val "$CFG/gtk-4.0/settings.ini" 'gtk-icon-theme-name')" "GTK 4 settings"
+if command -v gsettings >/dev/null 2>&1; then
+  push_theme "$(timeout 2 gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null)" "gsettings"
+fi
+push_theme Adwaita "common default"
+push_theme hicolor "the standard fallback"
+while IFS= read -r t; do push_theme "$t" "installed"; done < <(
+  for r in "${ICON_ROOTS[@]:-}"; do for t in "$r"/*/; do [ -d "$t" ] && basename "$t"; done; done | sort -u)
+
+if [ "$MODE" = themes ]; then
+  echo "icon search order (first match wins):"
+  i=0; for t in "${ORDER[@]:-}"; do
+    i=$((i + 1)); [ $i -le 12 ] && printf '  %2d. %-24s %s\n' "$i" "$t" "${WHY[$((i - 1))]}"
+  done
+  [ ${#ORDER[@]} -gt 12 ] && echo "  ... and $((${#ORDER[@]} - 12)) more installed themes, then pixmaps"
+  echo "folders searched: ${ICON_ROOTS[*]:-none}"
+  exit 0
+fi
+
+# ---- the search itself ------------------------------------------------------------------------------------------------
+ORDER_STR="$(IFS='|'; echo "${ORDER[*]:-}")"
+ROOTS_STR="$(IFS=':'; echo "${ICON_ROOTS[*]:-}")"
+PIX_STR="$(IFS=':'; echo "${PIX_ROOTS[*]:-}")"
+
+# lines "name<TAB>score<TAB>path" for every candidate file of the given base names (smaller score = better)
+candidates() {
+  [ ${#ICON_ROOTS[@]} -gt 0 ] || [ ${#PIX_ROOTS[@]} -gt 0 ] || return 0
+  local args=() n e first=1
+  for n in "$@"; do
+    for e in svg svgz png xpm; do
+      [ $first = 1 ] || args+=(-o); first=0; args+=(-name "$n.$e")
+    done
+  done
+  find "${ICON_ROOTS[@]:-}" "${PIX_ROOTS[@]:-}" \( -type f -o -type l \) \( "${args[@]}" \) -print 2>/dev/null |
+  awk -v order="$ORDER_STR" -v roots="$ROOTS_STR" -v pix="$PIX_STR" '
+    BEGIN { n = split(order, o, "|"); for (i = 1; i <= n; i++) rank[o[i]] = i
+            nr = split(roots, R, ":"); np = split(pix, P, ":") }
+    { path = $0; theme = ""; rest = ""
+      for (i = 1; i <= nr; i++) if (R[i] != "" && index(path, R[i] "/") == 1) {
+        rest = substr(path, length(R[i]) + 2); theme = rest; sub(/\/.*/, "", theme)
+        rest = substr(rest, length(theme) + 2); break }
+      if (theme == "") for (i = 1; i <= np; i++) if (P[i] != "" && index(path, P[i] "/") == 1) { theme = "@pixmaps"; break }
+      if (theme == "") next
+      r = (theme in rank) ? rank[theme] : 500; if (theme == "@pixmaps") r = 900
+      base = path; sub(/.*\//, "", base); ext = base; sub(/.*\./, "", ext); name = base; sub(/\.[^.]*$/, "", name)
+      cost = 15
+      if (rest ~ /scalable/) cost = 0
+      else if (match(rest, /[0-9]+x[0-9]+/)) { s = substr(rest, RSTART, RLENGTH); sub(/x.*/, "", s); cost = (s + 0 >= 32) ? s - 32 : (32 - s) + 40 }
+      else if (match(rest, /(^|\/)[0-9]+(\/|$)/)) { s = substr(rest, RSTART, RLENGTH); gsub(/\//, "", s); cost = (s + 0 >= 32) ? s - 32 : (32 - s) + 40 }
+      er = (ext == "svg") ? 0 : (ext == "svgz") ? 1 : (ext == "png") ? 2 : 6
+      printf "%s\t%d\t%s\n", name, r * 100000 + cost * 10 + er, path }'
+}
+
+# resolve NAME... -> "name<TAB>path" (first readable best candidate); fills FOUND_COUNT
+resolve() {
+  local -A orig=(); local names=() n b
+  for n in "$@"; do
+    [[ "$n" =~ ^[A-Za-z0-9._+@-]+$ ]] || continue
+    b="$n"; case "$n" in *.png|*.svg|*.xpm|*.svgz) b="${n%.*}" ;; esac
+    [ -n "${orig[$b]:-}" ] || { orig[$b]="$n"; names+=("$b"); }
+  done
+  [ ${#names[@]} -gt 0 ] || return 0
+  local i=0 chunk=() all=""
+  while [ $i -lt ${#names[@]} ]; do
+    chunk=("${names[@]:$i:50}"); i=$((i + 50))
+    all+="$(candidates "${chunk[@]}")"$'\n'
+  done
+  local prev="" nm score path
+  while IFS=$'\t' read -r nm score path; do
+    [ -n "$nm" ] || continue
+    [ "$nm" = "$prev" ] && continue
+    [ -r "$path" ] || continue
+    prev="$nm"
+    if [ "$EXPLAIN" = 1 ]; then printf '%s\t%s\t(theme: %s)\n' "${orig[$nm]}" "$path" "$(awk -F/ '{ for (k = 1; k < NF; k++) if ($k == "icons") { print $(k + 1); exit }; print "pixmaps" }' <<< "$path")"
+    else printf '%s\t%s\n' "${orig[$nm]}" "$path"; fi
+  done < <(printf '%s' "$all" | sort -t$'\t' -k1,1 -k2,2n)
+}
+
+case "$MODE" in
+  resolve)
+    names=()
+    for n in "$@"; do
+      case "$n" in /*) [ -r "$n" ] && printf '%s\t%s\n' "$n" "$n" ;; *) names+=("$n") ;; esac
+    done
+    resolve "${names[@]:-}"
+    ;;
+  scan)
+    # every Icon= your installed applications ask for, and which ones no theme has
+    mapfile -t used < <(for d in "${APP_DIRS[@]:-}"; do
+        for f in "$d"/*.desktop; do [ -r "$f" ] && awk -v f="$(basename "$f")" '/^Icon=/ { sub(/^Icon=/, ""); print $0 " " f; exit }' "$f"; done
+      done | sort -u)
+    names=(); declare -A users=()
+    for line in "${used[@]:-}"; do
+      n="${line%% *}"; f="${line#* }"
+      case "$n" in ""|/*) continue ;; esac
+      names+=("$n"); users[$n]="${users[$n]:-}${users[$n]:+, }$f"
+    done
+    mapfile -t uniq < <(printf '%s\n' "${names[@]:-}" | sort -u)
+    declare -A got=()
+    while IFS=$'\t' read -r n p; do [ -n "$n" ] && got[$n]="$p"; done < <(resolve "${uniq[@]:-}")
+    miss=(); for n in "${uniq[@]:-}"; do [ -n "$n" ] && [ -z "${got[$n]:-}" ] && miss+=("$n"); done
+    echo "icon names asked for by installed apps: ${#uniq[@]}"
+    echo "found in some installed theme:          $((${#uniq[@]} - ${#miss[@]}))"
+    echo "found nowhere:                          ${#miss[@]}"
+    if [ ${#miss[@]} -gt 0 ]; then
+      echo; echo "Nothing installed has these (the launcher shows a letter tile for them; Rofi shows none either):"
+      for n in "${miss[@]}"; do printf '  %-32s used by %s\n' "$n" "${users[$n]}"; done | head -60
+    fi
+    ;;
+esac
+exit 0

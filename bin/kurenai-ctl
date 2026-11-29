@@ -103,6 +103,10 @@ Usage: kurenai-ctl <command>
   debug              stop the running shell, then run it in the foreground with live logs (Ctrl+C quits)
   media-binds        print (never apply) the brightness-key change for the OSD; only needed WITHOUT udevadm
 
+ Launcher icons
+  icons-check        which icon themes are searched, and which icons nothing installed has (read-only)
+  icons-find NAME... where an icon name resolves to (what the launcher would show)
+
  Clipboard history
   clip <cmd>         talk to the engine directly (kurenai-clip list|pins|status|...)
   clip-status        what is recording, how many entries, whether the database is private
@@ -1623,6 +1627,17 @@ cmd_status() {
     "$([ -x "$(prog_path kurenai-clip)" ] && echo true || echo false)" "$([ -x "$(prog_path kurenai-settings)" ] && echo true || echo false)"
 }
 
+icons_helper() { local here; here="$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")"
+  if [ -x "$here/kurenai-icons" ]; then printf '%s' "$here/kurenai-icons"; else printf '%s' "$HOME/.local/bin/kurenai-icons"; fi; }
+cmd_icons_check() {
+  [ -x "$(icons_helper)" ] || die "kurenai-icons is not installed; run install.sh"
+  "$(icons_helper)" --themes; echo; "$(icons_helper)" --scan
+}
+cmd_icons_find() {
+  [ -x "$(icons_helper)" ] || die "kurenai-icons is not installed; run install.sh"
+  [ $# -gt 0 ] || die "usage: kurenai-ctl icons-find NAME...   (an icon name, e.g. from the Icon= line of a .desktop file)"
+  "$(icons_helper)" --explain "$@"
+}
 cmd_clip()        { [ -x "$(clip_helper)" ] || die "kurenai-clip is not installed; run install.sh"; "$(clip_helper)" "$@"; }
 cmd_clip_status() {
   echo "recording processes: $(clip_watchers | grep -c .)  (2 while recording: text + images; 0 when paused or off)"
@@ -2076,6 +2091,8 @@ cmd_validate() {
   [ -z "$miss" ] && ok "cliphist, wl-copy and wl-paste installed" || warn "missing:$miss (sudo pacman -S cliphist wl-clipboard)"
   have xdg-mime && ok "xdg-utils present (lets image entries keep their type)" || warn "xdg-mime missing: install xdg-utils for image entries"
   [ -x "$(clip_helper)" ] && ok "kurenai-clip installed" || warn "kurenai-clip not installed (run install.sh)"
+  [ -x "$(icons_helper)" ] && ok "kurenai-icons installed (launcher finds icons in every theme, like Rofi)" \
+    || warn "kurenai-icons not installed (run install.sh): the launcher then shows letter tiles for icons Qt's own theme lacks"
   [ -x "$HOME/.local/bin/kurenai-sysmon" ] || [ -x "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/kurenai-sysmon" ] \
     && ok "kurenai-sysmon installed" || warn "kurenai-sysmon not installed (run install.sh)"
   if grep -qs 'clipboardEnabled: *false' "$QS_DIR/kurenai/Config.qml"; then
@@ -2184,6 +2201,8 @@ case "${1:-}" in
   glass-reset)       cmd_glass_reset ;;
   enable-hypr)       cmd_enable_hypr ;;
   disable-hypr)      cmd_disable_hypr ;;
+  icons-check)       cmd_icons_check ;;
+  icons-find)        shift; cmd_icons_find "$@" ;;
   clip)              shift; cmd_clip "$@" ;;
   clip-status)       cmd_clip_status ;;
   clip-wipe)         cmd_clip_wipe ;;

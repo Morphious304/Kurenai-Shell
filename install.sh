@@ -95,6 +95,7 @@ install -m 0755 "$SRC/bin/kurenai-lock-supervisor" "$BIN/kurenai-lock-supervisor
 install -m 0755 "$SRC/bin/kurenai-glass-start" "$BIN/kurenai-glass-start"
 install -m 0755 "$SRC/bin/kurenai-clip" "$BIN/kurenai-clip"          # clipboard-history engine
 install -m 0755 "$SRC/bin/kurenai-sysmon" "$BIN/kurenai-sysmon"      # read-only snapshot for the system monitor
+install -m 0755 "$SRC/bin/kurenai-icons" "$BIN/kurenai-icons"          # finds icon files in every installed theme (launcher icons Qt cannot find)
 mkdir -p "$STATE/clipboard/pins" && chmod 700 "$STATE/clipboard" "$STATE/clipboard/pins"   # pins/history metadata: private
 cp "$SRC/hypr/hypridle.kurenai.conf" "$CFG/hypr/hypridle.kurenai.conf"      # a sample only; see: kurenai-ctl lock-hypridle
 

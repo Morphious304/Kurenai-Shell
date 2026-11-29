@@ -65,12 +65,37 @@ The three `SUPER + SHIFT` keys are in `kurenai-binds.lua`; `SUPER + R` was avoid
   (for example the daemon is not running: `awww-daemon`).
 - On several monitors the image goes to all of them (awww's default when no output is named).
 
+## Icons: where they come from
+
+Quickshell can only look an icon up in **one** icon theme: the one Qt is set to, or plain `hicolor` when no Qt theme is set for the shell
+(autostart through Hyprland usually sets none). An icon that only another theme ships (Adwaita, elementary, Papirus ...) then shows as Qt's
+magenta/black "missing" checkerboard, while Rofi, which searches more widely, finds it. The shell log says so: `Could not load icon "NAME"`.
+
+So the launcher (and notification popups) now do this, in order:
+1. the desktop entry's icon is an absolute path: use that file;
+2. Qt's own theme knows the name: use it (nothing changes for icons that already worked);
+3. otherwise ask the helper `~/.local/bin/kurenai-icons`, once per name and a few names per call, which looks through **every** installed theme
+   (your Rofi `icon-theme`, then qt6ct / qt5ct, GTK, Adwaita, hicolor, all the rest, then `/usr/share/pixmaps`) and returns the best file near 32 px;
+4. nothing anywhere: a rose letter tile, never the checkerboard.
+
+The helper only lists files; it writes nothing and needs no root.
+To make one theme win, set **Icon theme** on the Launcher page in Settings, or `kurenai-conf set iconTheme Papirus-Dark`. Empty (the default) = detect.
+
+Check it on your machine (all read-only):
+
+```bash
+kurenai-ctl icons-check              # themes searched, in order, and icons NO installed theme has
+kurenai-ctl icons-find pavucontrol multimedia-volume-control   # what a name resolves to (use the Icon= value of a .desktop file)
+qs log -c kurenai | grep "Could not load icon"                 # should print nothing for icons the helper can find
+```
+
 ## Settings (`Config.qml`)
 
 | Setting | Default |
 |---|---|
 | `runHistory`, `runHistoryMax` | `true`, `50` |
 | `primeCommand` | `"prime-run"` |
+| `iconTheme` | `""` (detect) |
 | `wallpaperDirs` | `["~/Pictures/Wallpapers"]` |
 | `wallpaperExtensions` | jpg jpeg png webp gif bmp tga tiff |
 | `wallpaperTransition`, `wallpaperTransitionDuration` | `"random"`, `0` |

@@ -74,6 +74,8 @@ Item {
             width: results.width
             height: Theme.launcherRowHeight
 
+            // Qt's theme first, then every installed theme (IconResolver); "" = nothing found, draw the letter tile
+            readonly property string iconSrc: IconResolver.source(modelData.icon)
             readonly property bool fav: Apps.isFavorite(modelData.id, root.mode)
             readonly property bool sandboxed: root.isPrime && Apps.isFlatpak(modelData)
 
@@ -87,11 +89,11 @@ Item {
                     IconImage {
                         anchors.centerIn: parent
                         implicitSize: 26
-                        source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
-                        visible: row.modelData.icon !== ""
+                        source: row.iconSrc
+                        visible: row.iconSrc !== ""
                     }
-                    Rectangle {      // missing icon: rose initial tile
-                        visible: !row.modelData.icon
+                    Rectangle {      // no icon anywhere: rose initial tile
+                        visible: row.iconSrc === ""
                         anchors.centerIn: parent
                         width: 26; height: 26
                         radius: Theme.rSm

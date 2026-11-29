@@ -58,6 +58,8 @@ owns the notification service. Logs: `kurenai-ctl logs` (the running shell), `ku
 | Walls tab: "awww is installed but not answering" | start the daemon (`awww-daemon`, normally from your autostart) |
 | Wallpaper does not change on Enter | the line under the grid says why. Test by hand: `awww img -t random /path/to/image` |
 | Thumbnails blank or slow | blank = not decoded yet (they load 90 ms after a cell stays visible) or an unreadable file. Raise `wallpaperThumbDelay` or lower `wallpaperVisibleRows` for huge folders |
+| Launcher icons are magenta/black squares, but Rofi shows them | Qt only searched one icon theme. Update (`bash install.sh`), `kurenai-ctl restart`: the shell now asks `kurenai-icons`, which searches every installed theme. Details and how to confirm: [Icons](LAUNCHER.md#icons-where-they-come-from) |
+| A launcher row shows a letter tile instead of an icon | no installed theme has that icon at all (Rofi shows nothing for it either). `kurenai-ctl icons-check` lists them and which app wants each |
 | Rofi theme not used | `kurenai-ctl rofi-theme` shows the file, whether `config.rasi` uses it, and the one line to add |
 | A command typed in Run is in the history and should not be | `Ctrl+F` on that row forgets it; `kurenai-ctl reset-launcher` wipes all of it. Start a command with a space to keep it out |
 

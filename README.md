@@ -78,7 +78,7 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 | **Bar** | KURENAI emblem, workspace dots that follow Hyprland, window title, clock, tray, volume, Wi-Fi, battery, notification bell |
 | **Quick settings** | Power profile (Saver / Balanced / Performance), output / input / brightness sliders, Wi-Fi and Bluetooth, Do Not Disturb, Keep awake, Night light, Wallpaper colours, Colour style, Settings. `SUPER + A` |
 | **Notifications** | Popups, a history centre, Do Not Disturb. One shared state. `SUPER + N` |
-| **Launcher** | **Apps** (with favourites), **Run** (commands, with history), **Prime** (NVIDIA GPU), **Walls** (wallpapers). `SUPER + SPACE` |
+| **Launcher** | **Apps** (with favourites), **Run** (commands, with history), **Prime** (NVIDIA GPU), **Walls** (wallpapers). Icons come from every installed icon theme, like Rofi. `SUPER + SPACE` |
 | **Media, calendar, OSD** | An MPRIS panel, a month calendar, a pill for volume / brightness / mic |
 | **Clipboard history** | `cliphist` front-end with pins and one-key wipe. `SUPER + V` |
 | **System monitor** | Read-only CPU / memory / disk / temperature snapshot. `SUPER + I` |
@@ -152,7 +152,7 @@ sudo pacman -S adwaita-fonts ttf-jetbrains-mono-nerd noto-fonts-cjk
 **1. Get it**
 
 ```bash
-git clone https://github.com/Morphious304/Kurenai-Shell.git
+git clone https://github.com/<your-user>/Kurenai-Shell.git
 cd Kurenai-Shell
 ```
 

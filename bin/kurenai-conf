@@ -42,6 +42,7 @@ launcher|launcherDocked|bool|true||||Dock to the bar|On: hangs from the bar. Off
 launcher|runHistory|bool|true||||Remember Run commands|Off: nothing typed in the Run tab is stored. A command starting with a space is never stored.
 launcher|runHistoryMax|int|50|0|500||Run history size|Commands kept.
 launcher|primeCommand|string|prime-run||||Prime wrapper|The command that sends an app to the NVIDIA GPU.
+launcher|iconTheme|string|||||Icon theme|Icon theme the launcher tries first, e.g. Papirus-Dark. Empty = detect it (your Rofi, qt6ct or GTK setting). An icon that theme lacks is still looked for in every other installed theme.
 wallpaper|wallpaperDirs|list|["~/Pictures/Wallpapers"]||||Wallpaper folders|Every image under these folders is listed, subfolders included.
 wallpaper|wallpaperExtensions|list|["jpg", "jpeg", "png", "webp", "gif", "bmp", "tga", "tiff"]||||Image types|File extensions that count as wallpapers.
 wallpaper|wallpaperTransition|enum|random|||none,simple,fade,left,right,top,bottom,wipe,wave,grow,center,any,outer,random|Transition|awww transition used when a wallpaper changes.

@@ -4,6 +4,7 @@ singleton Glass 1.0 Glass.qml
 singleton UiState 1.0 UiState.qml
 singleton Compositor 1.0 Compositor.qml
 singleton NotificationStore 1.0 NotificationStore.qml
+singleton IconResolver 1.0 IconResolver.qml
 singleton Apps 1.0 Apps.qml
 singleton Runner 1.0 Runner.qml
 singleton Walls 1.0 Walls.qml

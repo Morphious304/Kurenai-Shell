@@ -103,7 +103,8 @@ kurenai/
 │   ├── kurenai-hypr              monitors and input with an auto-revert timer (used by the window; usable alone)
 │   ├── kurenai-lock-supervisor   restarts the locker if it crashes (gives up after 4 crashes in 60 s)
 │   ├── kurenai-clip              clipboard-history engine (cliphist + wl-clipboard)
-│   └── kurenai-sysmon            read-only system snapshot for the monitor panel
+│   ├── kurenai-sysmon            read-only system snapshot for the monitor panel
+│   └── kurenai-icons             finds icon files in every installed theme (launcher icons Qt cannot find); `kurenai-ctl icons-check`
 ├── rofi/kurenai.rasi             Rofi theme (installed to ~/.config/rofi/themes/)
 ├── matugen/                      templates for wallpaper colours (installed to ~/.local/share/kurenai/matugen/)
 ├── extras/                       app colour templates + renderer (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox; to ~/.local/share/kurenai/extras/)
