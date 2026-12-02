@@ -5,7 +5,10 @@ import Quickshell
 // Phase 4b + 4a.6: bar, notifications, launcher, quick settings, media, calendar, power menu, OSD,
 // clipboard history, system monitor, keyboard shortcuts page, IPC.
 ShellRoot {
-    Component.onCompleted: ThemeCtl.start()      // wallpaper colours: catch up with the current wallpaper
+    Component.onCompleted: {
+        ThemeCtl.start()                          // wallpaper colours: catch up with the current wallpaper
+        FocusGuard.wsAtOpen = FocusGuard.currentWs  // starts the guard that stops a closing panel undoing a workspace switch
+    }
 
     // one bar per screen
     Variants {
@@ -25,6 +28,7 @@ ShellRoot {
     OsdWindow {}
     ClipboardPanel {}
     SysMonPanel {}
+    WorkspaceOverview {}
 
     Ipc {}
 }

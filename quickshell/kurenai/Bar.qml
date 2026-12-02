@@ -62,9 +62,17 @@ PanelWindow {
     }
 
     // ----------------------------------------------------------- centre
-    WindowTitle {
+    // The windows on this screen's workspace as icons (Settings > Workspaces turns it into the window title again).
+    WindowStrip {
+        visible: Config.stripEnabled
         anchors.centerIn: parent
+        monitor: bar.hyprMonitor
         // never run into the side sections
+        maxWidth: Math.max(120, bar.width - 2 * (Math.max(left.width, right.width) + Theme.s6))
+    }
+    WindowTitle {
+        visible: !Config.stripEnabled
+        anchors.centerIn: parent
         maxWidth: Math.max(120, bar.width - 2 * (Math.max(left.width, right.width) + Theme.s6))
     }
 

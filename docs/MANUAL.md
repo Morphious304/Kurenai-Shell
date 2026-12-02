@@ -270,6 +270,7 @@ static copy of what `kurenai-binds.lua` ships.
 | `SUPER + L` | lock the screen |
 | `SUPER + V` | clipboard history |
 | `SUPER + I` | system monitor (also the chart button in quick settings) |
+| `SUPER + O` | workspace overview: live previews, search, jump to 1 to 99 ([details](WORKSPACES.md)) |
 | `SUPER + /` | keyboard shortcuts page |
 
 Inside panels (every panel: `Esc` closes, click outside closes):

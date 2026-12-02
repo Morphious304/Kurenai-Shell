@@ -18,6 +18,7 @@ import Quickshell.Io
 //   qs -c kurenai ipc call clipboard toggle|close|pause|resume
 //   qs -c kurenai ipc call sysmon toggle|close
 //   qs -c kurenai ipc call shortcuts toggle|open|close|rescan|status   (keyboard shortcuts page)
+//   qs -c kurenai ipc call overview toggle|open|close   (workspace overview: live previews, search, jump to 1-99)
 //   qs -c kurenai ipc call osd brightness            (shows the brightness OSD; see `kurenai-ctl media-binds`)
 //   qs -c kurenai ipc call theme toggle|sync|next     (wallpaper colours on/off, recolour now, next colour style)
 //   qs -c kurenai ipc call shell closeAll
@@ -75,6 +76,13 @@ Scope {
         function close(): void { UiState.shortcutsOpen = false; }
         function rescan(): void { Keybinds.refresh(); }
         function status(): string { return Keybinds.statusText(); }
+    }
+
+    IpcHandler {
+        target: "overview"
+        function toggle(): void { UiState.toggleOverview(); }
+        function open(): void { UiState.closeAll(); UiState.overviewOpen = true; }
+        function close(): void { UiState.overviewOpen = false; }
     }
 
     IpcHandler {

@@ -43,6 +43,19 @@ Singleton {
     function _s(k, d) { const v = _o[k]; return typeof v === "string" ? v : d; }
     function _l(k, d) { const v = _o[k]; return (Array.isArray(v) && v.every(x => typeof x === "string")) ? v : d; }
 
+    // ---- workspaces: overview, hover preview, window strip -------------------------------------------------
+    readonly property bool stripEnabled: _b("stripEnabled", true)             // false = the active window's title in the bar centre
+    readonly property bool stripHoverFocus: _b("stripHoverFocus", true)       // hover a window icon to switch to it
+    readonly property int stripHoverDelay: _i("stripHoverDelay", 250)         // ms the pointer must rest on an icon
+    readonly property int stripMaxIcons: _i("stripMaxIcons", 12)
+    readonly property bool previewOnHover: _b("previewOnHover", true)         // hover a workspace dot for a picture of it
+    readonly property int previewDelay: _i("previewDelay", 300)               // ms before the first preview appears
+    readonly property bool previewLive: _b("previewLive", true)               // live video in the preview (false = still frame)
+    readonly property bool overviewLive: _b("overviewLive", true)             // live video in the overview for visible workspaces
+    readonly property int overviewColumns: _i("overviewColumns", 4)
+    readonly property int overviewCardWidth: _i("overviewCardWidth", 250)     // width of one workspace picture in the overview (px)
+    readonly property int previewWidth: _i("previewWidth", 240)               // width of the hover preview picture (px)
+
     // ---- launcher ----------------------------------------------------------
     readonly property string terminal: _s("terminal", "kitty")          // used for apps whose .desktop file says Terminal=true
     readonly property int launcherMaxResults: _i("launcherMaxResults", 40)

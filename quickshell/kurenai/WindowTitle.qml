@@ -8,7 +8,14 @@ Item {
     property real maxWidth: 480
 
     readonly property var activeWin: Hyprland.activeToplevel
-    readonly property string shownTitle: (activeWin && activeWin.title) ? activeWin.title : ""
+    // Quickshell learns the active window only from events, so straight after the shell starts there is none:
+    // then the window Hyprland lists as the one used last (focus history 0) on this workspace stands in.
+    readonly property string shownTitle: {
+        if (activeWin && activeWin.title) return activeWin.title;
+        const w = Wm.windows;
+        for (let i = 0; i < w.length; i++) if (w[i].focused) return w[i].title;
+        return "";
+    }
 
     implicitWidth: Math.min(Math.ceil(metrics.advanceWidth) + 2, maxWidth)
     implicitHeight: Theme.itemHeight

@@ -35,6 +35,7 @@ local binds = {
   { "SUPER + L",             "qs -c kurenai-lock ipc call lock lock" },
   { "SUPER + V",             QS .. "clipboard toggle" },
   { "SUPER + I",             QS .. "sysmon toggle" },
+  { "SUPER + O",             QS .. "overview toggle" },                 -- workspace overview: live previews, search, jump to 1-99
   { "SUPER + SLASH",         QS .. "shortcuts toggle" },                -- keyboard shortcuts page (reads your Lua config live)
 }
 

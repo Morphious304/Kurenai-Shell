@@ -18,6 +18,8 @@ PanelWindow {
     // "top-center" only: hang from the bar's lower edge (the Surface must then be a DockShape
     // design, see Launcher.qml) instead of floating at 16% of the screen height.
     property bool docked: false
+    // "top-center", not docked: how far down the screen the panel starts (fraction of the screen height)
+    property real topFraction: 0.16
     property string layerName: "kurenai-panel"
     signal dismissed()
 
@@ -67,7 +69,7 @@ PanelWindow {
                 x: win.place === "top-center" ? Math.round((parent.width - width) / 2)
                                               : parent.width - width - Theme.popupMargin
                 y: win.docked ? 0
-                   : win.place === "top-center" ? Math.round(parent.height * 0.16)
+                   : win.place === "top-center" ? Math.round(parent.height * win.topFraction)
                                                 : Theme.barHeight + Theme.popupMargin
 
                 opacity: win.open ? 1 : 0

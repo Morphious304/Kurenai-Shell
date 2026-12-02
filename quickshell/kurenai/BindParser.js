@@ -1382,6 +1382,7 @@ var IPC_LABELS = {
     "clipboard toggle": "Clipboard history", "clipboard close": "Close clipboard history",
     "clipboard pause": "Pause clipboard recording", "clipboard resume": "Resume clipboard recording",
     "sysmon toggle": "System monitor", "sysmon close": "Close system monitor",
+    "overview toggle": "Workspace overview", "overview open": "Workspace overview", "overview close": "Close workspace overview",
     "lock lock": "Lock the screen"
 };
 

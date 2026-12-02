@@ -6,6 +6,7 @@ Page {
     kanji: "棒"
     subtitle: "Panels, on-screen displays, the system monitor, power and the shortcuts page. The shell picks changes up by itself."
 
+    SchemaGroup { group: "workspaces"; title: "Workspaces: overview, hover preview, window icons" }
     SchemaGroup { group: "panels"; title: "Panels" }
     SchemaGroup { group: "osd"; title: "On-screen displays (volume, brightness, media)" }
     SchemaGroup { group: "sysmon"; title: "System monitor" }

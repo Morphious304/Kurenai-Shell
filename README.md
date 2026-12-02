@@ -75,7 +75,8 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 
 | Piece | What it does |
 |---|---|
-| **Bar** | KURENAI emblem, workspace dots that follow Hyprland, window title, clock, tray, volume, Wi-Fi, battery, notification bell |
+| **Bar** | KURENAI emblem, workspace dots that follow Hyprland (hover one for a picture of that workspace), one icon per open window in the centre, clock, tray, volume, Wi-Fi, battery, notification bell |
+| **Workspace overview** | Every workspace as a small picture of the screen with its windows in place; search windows, jump to workspace 1 to 99. `SUPER + O` |
 | **Quick settings** | Power profile (Saver / Balanced / Performance), output / input / brightness sliders, Wi-Fi and Bluetooth, Do Not Disturb, Keep awake, Night light, Wallpaper colours, Colour style, Settings. `SUPER + A` |
 | **Notifications** | Popups, a history centre, Do Not Disturb. One shared state. `SUPER + N` |
 | **Launcher** | **Apps** (with favourites), **Run** (commands, with history), **Prime** (NVIDIA GPU), **Walls** (wallpapers). Icons come from every installed icon theme, like Rofi. `SUPER + SPACE` |
@@ -230,6 +231,7 @@ Backups of `~/.config/hypr` and `~/.config/quickshell` live in `~/.local/share/k
 | `SUPER + SHIFT + M` | Media panel |
 | `SUPER + V` | Clipboard history |
 | `SUPER + I` | System monitor |
+| `SUPER + O` | Workspace overview (search, live previews, jump to 1 to 99) |
 | `SUPER + /` | **Keyboard shortcuts** (the live list of everything bound) |
 | `SUPER + L` | Lock |
 | `SUPER + ESC` | Power menu |
@@ -252,6 +254,26 @@ Bound to a key you do not like? Edit `~/.config/hypr/kurenai-binds.lua` or use t
 | Window borders, gaps, rounding | `~/.config/hypr/kurenai.lua` |
 
 Quickshell reloads QML when you save, so most edits show up straight away. The palette is vermilion `#F04436`, charcoal `#242424`, bone `#F4E8BE`, with teal and rose as quiet secondaries.
+
+---
+
+## Workspaces: overview, hover preview, window icons
+
+<!-- Add a screenshot here once you have one:
+<p align="center"><img src="assets/workspaces-overview.jpg" alt="The workspace overview: four screens per row, the search box on top" width="100%"></p>
+Save it as assets/workspaces-overview.jpg, then delete the comment markers around this line. -->
+
+Three small pieces that answer "what is where?" without leaving the bar:
+
+| Piece | What it does |
+|---|---|
+| **Overview** (`SUPER + O`) | Every workspace as a small copy of the screen, each window drawn where it really is. Windows on the workspace you are on are live video; the others show a still picture, or their icon and title if Hyprland will not hand one over. **Type** to search windows by app or title (matches stay lit, the rest fade); **type 1 to 99** to jump to a workspace, like a number picker; arrows, `Tab`, `Enter`, `Esc`; click a window to focus it or a screen to go there |
+| **Hover preview** | Rest the pointer on a workspace dot for 0.3 s and a picture of that workspace appears under it; the next dot swaps it; click a window in it to focus it. Middle-click a dot opens the overview |
+| **Window icons** | The bar centre shows one icon per window on this workspace: the one you are in is lit with a red rule, the others are faded. Hover one (0.25 s) or click it to switch; the pointer stays on the bar so you can sweep across them. `+N` opens the overview when there are many |
+
+- **Settings** > Panels > Workspaces: hover switching and its delay, preview on or off, live video on or off, picture sizes, columns, and a switch to bring the window title back.
+- **Panels no longer undo a workspace switch.** Hyprland refuses to focus a window while a panel holds the keyboard and then pulls you back when it closes; a small guard in the shell handles that for every panel.
+- **Checked** in a sandbox against a stand-in for Hyprland's IPC, and reported working on the author's machine after the latest fixes ("everything works as expected"; the author's log showed no capture or QML errors). Pictures of windows on other workspaces depend on Hyprland handing them over, so those may show an icon tile. Details and limits: [docs/WORKSPACES.md](docs/WORKSPACES.md).
 
 ---
 
@@ -312,7 +334,7 @@ The full table is in the [manual](docs/MANUAL.md#7-your-data-and-privacy).
 
 Claims here are kept honest on purpose.
 
-**Seen working on the author's own machine** (the screenshots above): the bar, quick settings, all four launcher tabs, the shortcuts page, the lock screen, the Settings app, notification popups, themed kitty / Pacsea / lazygit, and the Firefox theme.
+**Seen working on the author's own machine** (the screenshots above): the bar, quick settings, all four launcher tabs, the shortcuts page, the lock screen, the Settings app, notification popups, themed kitty / Pacsea / lazygit, the Firefox theme, and the workspace overview, hover preview and window icons (as reported by the author after the last round of fixes).
 
 **Checked by the assistant in a sandbox (not on a real desktop):** shell and QML syntax, the settings and config tooling in a throwaway home directory, matugen output over 720 generated palettes with contrast checks, the Settings app in an offscreen Qt rig, and a real Quickshell 0.3.2 running under a headless compositor.
 Hyprland itself was built and the Lua config validated with `--verify-config`, but a compositor cannot open a screen in that sandbox.
@@ -333,7 +355,7 @@ If something misbehaves, start with `kurenai-ctl validate`, then [docs/TROUBLESH
 | [THEME](docs/THEME.md) | wallpaper colours and app colours |
 | [FIREFOX](docs/FIREFOX.md) | the Firefox theme |
 | [LOCK-SCREEN](docs/LOCK-SCREEN.md) | how the lock works, and how to get out if it misbehaves |
-| [PANELS](docs/PANELS.md) · [CLIPBOARD-AND-SYSMON](docs/CLIPBOARD-AND-SYSMON.md) · [SHORTCUTS-PAGE](docs/SHORTCUTS-PAGE.md) | the individual panels |
+| [PANELS](docs/PANELS.md) · [CLIPBOARD-AND-SYSMON](docs/CLIPBOARD-AND-SYSMON.md) · [SHORTCUTS-PAGE](docs/SHORTCUTS-PAGE.md) · [WORKSPACES](docs/WORKSPACES.md) | the individual panels |
 | [CURSOR](docs/CURSOR.md) | the Sumi cursor: quick way, by hand (Xcursor and hyprcursor), follows the theme |
 | [GLASS](docs/GLASS.md) | the optional hyprglass module |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | symptoms and fixes |

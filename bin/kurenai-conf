@@ -34,7 +34,18 @@ have() { command -v "$1" >/dev/null 2>&1; }
 # Types: bool int real string list enum.  list defaults are JSON.  Keep in step with quickshell/kurenai/Config.qml
 # (a test compares them).
 # ---------------------------------------------------------------------------------------------------------------------
-SCHEMA='launcher|terminal|string|kitty||||Terminal|Used for apps whose desktop entry says Terminal=true, and for Shift+Enter in Run.
+SCHEMA='workspaces|stripEnabled|bool|true||||Window icons in the bar|On: the bar centre shows one icon per window on the workspace. Off: the title of the active window.
+workspaces|stripHoverFocus|bool|true||||Hover an icon to switch|On: resting the pointer on a window icon focuses that window. Hyprland moves the pointer into the window when it takes focus; cursor:no_warps = true in your Hyprland config stops that.
+workspaces|stripHoverDelay|int|250|0|2000||Hover delay (ms)|How long the pointer must rest on an icon before it switches.
+workspaces|stripMaxIcons|int|12|3|30||Most icons|More windows than this (or than fit) collapse into +N, which opens the overview.
+workspaces|previewOnHover|bool|true||||Preview on hover|Resting on a workspace dot shows a picture of that workspace and its windows.
+workspaces|previewDelay|int|300|0|2000||Preview delay (ms)|Before the first preview appears. Moving to the next dot swaps it at once.
+workspaces|previewLive|bool|true||||Live preview|On: the preview of a visible workspace is live video. Off: a still frame.
+workspaces|overviewLive|bool|true||||Live overview|On: windows on visible workspaces are live video in the overview. Off: still frames (lighter on the GPU).
+workspaces|overviewColumns|int|4|1|6||Overview columns|Workspaces per row in the overview.
+workspaces|overviewCardWidth|int|250|140|480||Overview picture width (px)|How wide each workspace picture is in the overview. Smaller fits more on screen.
+workspaces|previewWidth|int|240|140|480||Hover preview width (px)|How wide the picture is when you rest on a workspace dot.
+launcher|terminal|string|kitty||||Terminal|Used for apps whose desktop entry says Terminal=true, and for Shift+Enter in Run.
 launcher|launcherMaxResults|int|40|5|200||Maximum results|How many matches the launcher keeps.
 launcher|launcherVisibleRows|int|7|3|15||Visible rows|Rows shown before the list scrolls.
 launcher|launcherMaxRecent|int|8|0|30||Recent apps|How many recently launched apps are remembered.
@@ -331,7 +342,7 @@ bind_label() {
     "SUPER + N") echo "Notification centre" ;; "SUPER + SHIFT + N") echo "Do not disturb" ;;
     "SUPER + A") echo "Quick settings" ;; "SUPER + C") echo "Calendar" ;; "SUPER + SHIFT + M") echo "Media" ;;
     "SUPER + ESCAPE") echo "Power menu" ;; "SUPER + L") echo "Lock screen" ;; "SUPER + V") echo "Clipboard history" ;;
-    "SUPER + I") echo "System monitor" ;; "SUPER + SLASH") echo "Keyboard shortcuts" ;;
+    "SUPER + I") echo "System monitor" ;; "SUPER + SLASH") echo "Keyboard shortcuts" ;; "SUPER + O") echo "Workspace overview" ;;
     *) echo "$1" ;;
   esac
 }
