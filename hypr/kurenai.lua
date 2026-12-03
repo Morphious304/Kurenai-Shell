@@ -97,7 +97,24 @@ end)
 -- 3. Motion: short, ease-out, state changes only --------------------------------
 -- Speed unit is deciseconds: 2.2 = ~220 ms, 1.6 = ~160 ms.
 -- (hl.curve / hl.animation shapes match the Hyprland 0.55+ Lua examples; check `hyprctl configerrors`.)
+-- Reduce motion (Settings, or `kurenai-conf set reduceMotion true`): read straight from the settings file; a missing or
+-- unreadable file means normal animations. The shell's own fades follow the same switch.
+local REDUCE_MOTION = false
+pcall(function()
+  local conf = os.getenv("XDG_CONFIG_HOME")
+  if not conf or conf == "" then conf = (os.getenv("HOME") or "") .. "/.config" end
+  local fh = io.open(conf .. "/kurenai/settings.json", "r")
+  if not fh then return end
+  local t = fh:read("*a") or ""
+  fh:close()
+  if t:match('"reduceMotion"%s*:%s*true') then REDUCE_MOTION = true end
+end)
+
 try("animations", function()
+  if REDUCE_MOTION then
+    hl.config({ animations = { enabled = false } })
+    return
+  end
   hl.curve("kurenaiOut",  { type = "bezier", points = { {0.16, 1.0},  {0.30, 1.0} } })
   hl.curve("kurenaiSoft", { type = "bezier", points = { {0.25, 0.10}, {0.25, 1.0} } })
 

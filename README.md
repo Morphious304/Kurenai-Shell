@@ -34,7 +34,7 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 | **Built on** | [Quickshell](https://quickshell.org) (QML). No Waybar, no eww, no GTK shell |
 | **Written and used on** | ThinkPad P53, hybrid Intel UHD 630 + NVIDIA Quadro T2000, SDDM, PipeWire, NetworkManager, kitty |
 | **Screenshots** | Hyprland 0.57.2, kitty 0.51.1 |
-| **Safe by design** | `install.sh` backs up first and starts nothing. Every step after it is a separate command you choose to run, and each one can be undone |
+| **Safe by design** | The installer is a terminal menu that shows every package and every change first and waits for your OK. It backs up first, never replaces your `hyprland.lua` (single marked lines only), and everything it switches on can be undone |
 | **Kept as is** | Your `hyprland.lua` is never replaced (KURENAI adds single marked lines), and **Rofi stays** as the fallback launcher |
 
 ---
@@ -148,8 +148,8 @@ sudo pacman -S adwaita-fonts ttf-jetbrains-mono-nerd noto-fonts-cjk
 
 ## Install
 
-> Nothing here needs root except the package install. `install.sh` itself never uses `sudo`, never edits your `hyprland.lua`
-> and never starts or stops anything. Run the steps one at a time and stop at the first error.
+`install.sh` is a terminal installer in the shell's own colours (charcoal, bone, vermilion). Run it as your normal user, never as root:
+it installs into your home folder and asks for `sudo` only for the package install, with pacman's own prompt.
 
 **1. Get it**
 
@@ -158,50 +158,66 @@ git clone https://github.com/<your-user>/Kurenai-Shell.git
 cd Kurenai-Shell
 ```
 
-**2. Look before you leap (read-only)**
-
-```bash
-hyprctl version | head -1
-qs --version
-ls ~/.config/hypr ~/.config/quickshell 2>/dev/null
-```
-
-**3. Install the files** (backs up first, starts nothing)
+**2. Run the installer**
 
 ```bash
 bash install.sh
+```
+
+The first screen asks what you want:
+
+| Choice | What it does |
+|---|---|
+| **Upgrade or repair** | Asks nothing. Backs up, refreshes KURENAI's files, checks your saved state files (launcher, history, palette, settings) and resets any that are not valid JSON (the broken copy is kept), runs the health check, restarts the shell only if it is running. If no KURENAI install is found it carries on as a new install |
+| **New install** | Full, Minimal or Customize (below) |
+| **Check my setup** | Read-only: the health check and the packages that are missing |
+| **Remove KURENAI** | `kurenai-ctl rollback`, after asking. Files are moved aside, nothing is deleted |
+
+**New install** shows the same review for every choice before anything happens: the exact packages (split into "in your repositories", "already installed" and "AUR"), the exact `sudo pacman -S --needed ...` command, the files that are copied, every line that is added to your config, and what is left alone. Then it asks once more. Nothing is installed or changed before you answer yes.
+
+| Profile | What you get |
+|---|---|
+| **Full** | Everything: wallpaper colours, the Sumi cursor, live window pictures, all optional tools, app colours for the apps you have. NVIDIA and fingerprint packages only if this machine looks like it has that hardware. Glass is never part of it: it is offered at the very end, on its own, default no |
+| **Minimal** | A small, quiet shell: required packages and the core services, Rofi, brightness, clipboard, media keys. **No glass, no cursor, no wallpaper colours, no live window pictures, reduced motion** (no fades or slides, Hyprland animations off). Everything can be switched on later in Settings |
+| **Customize** | Start from Full or Minimal, then pick packages (required / recommended / optional, each with the reason it exists), what to switch on, which apps follow the shell colours, and any other packages of your own. Package names are checked against your repositories |
+
+Packages that are in the AUR, not in your enabled repositories, are never built silently: after everything else you are asked once, with the exact `paru` or `yay` command, default no. `--yes` does not cover it.
+
+**Options** (all optional; without them you get the menu):
+
+| Flag | |
+|---|---|
+| `--upgrade`, `--full`, `--minimal`, `--custom`, `--check`, `--remove` | skip the first menu |
+| `--dry-run` | show exactly what would happen and change nothing |
+| `--yes`, `-y` | skip KURENAI's own confirmation (pacman still asks its own; AUR builds and glass are never covered) |
+| `--no-packages` | never run a package manager, only copy files |
+| `--plain` | numbered prompts instead of the full-screen view (also used automatically without a terminal or in a window smaller than 60x18) |
+| `--list-packages` | every package the installer knows, with its status on this machine |
+| `--no-restart` | (upgrade) leave a running shell as it is |
+| `--help` | all of this |
+
+Colour: `NO_COLOR=1` turns it off; true-colour terminals get the exact palette, others the nearest 256 colours.
+
+**3. Check it**
+
+```bash
 kurenai-ctl validate        # put ~/.local/bin on your PATH if this is "not found"
+kurenai-ctl debug           # the shell in the foreground with live logs; Ctrl+C quits
 ```
 
-**4. Try it in the foreground.** `Ctrl+C` quits and leaves your desktop as it was.
-
-```bash
-kurenai-ctl debug
-```
-
-**5. Switch things on, one at a time**
-
-```bash
-kurenai-ctl enable              # appearance: one marked line added to hyprland.lua
-hyprctl configerrors            # empty means no errors
-kurenai-ctl binds-check         # look for clashes first
-kurenai-ctl enable-binds        # the 15 KURENAI keybinds
-kurenai-ctl notif-takeover      # only one program can own notifications (mako / dunst / swaync are stopped, and remembered)
-kurenai-ctl start
-kurenai-ctl enable-autostart    # start with the session
-```
-
-**6. The lock screen is last, and has its own safe order.** Open a second TTY first (`Ctrl+Alt+F3`) and read
+**4. The lock screen is always last, and has its own safe order.** The installer never switches it on. Open a second TTY first (`Ctrl+Alt+F3`) and read
 [docs/LOCK-SCREEN.md](docs/LOCK-SCREEN.md). The short version: `lock-preview`, `enable-lock`, `lock-start`, then `lock`.
 
-The long, step-by-step version (with what to expect at each step) is the [full manual](docs/MANUAL.md#3-first-time-install).
+**Prefer to do it by hand?** `bash installer/deploy.sh` copies the files (backup first) and switches nothing on. The switch-on commands are
+`kurenai-ctl enable`, `binds-check`, `enable-binds`, `notif-takeover`, `start`, `enable-autostart`; see the
+[full manual](docs/MANUAL.md#3-first-time-install).
 
 ### Updating
 
-`install.sh` is safe to re-run. Files you edited are kept or moved aside (never deleted); see the table in the [manual](docs/MANUAL.md#4-updating).
+`bash install.sh` and pick **Upgrade or repair** (or `bash install.sh --upgrade`). It is safe to re-run. Files you edited are kept or moved aside (never deleted); see the table in the [manual](docs/MANUAL.md#4-updating).
 
 ```bash
-git pull && bash install.sh && kurenai-ctl validate && kurenai-ctl restart
+git pull && bash install.sh --upgrade
 ```
 
 ### Undo

@@ -198,9 +198,10 @@ Singleton {
     readonly property int qsWidth: 380
 
     // ---- motion -----------------------------------------------------------
-    readonly property int durFast: 120
-    readonly property int durBase: 220
-    readonly property int durSlow: 320
+    property bool reduceMotion: false          // set from Config (Settings > Bar and panels > Reduce motion)
+    readonly property int durFast: reduceMotion ? 0 : 120
+    readonly property int durBase: reduceMotion ? 0 : 220
+    readonly property int durSlow: reduceMotion ? 0 : 320
 
     // ---- type -------------------------------------------------------------
     readonly property string fontUi:      "Adwaita Sans"

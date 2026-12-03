@@ -95,7 +95,7 @@ skip it, it is optional).
 ```
 kurenai/
 ├── README.md                     this manual
-├── install.sh                    copies files into place after a backup; starts nothing, edits nothing
+├── install.sh                    the terminal installer (menu, review, confirm); installer/ holds its screens, package list and the file copy
 ├── bin/
 │   ├── kurenai-ctl               setup / start / stop / validate / rollback (run `kurenai-ctl` for the list)
 │   ├── kurenai-settings          opens the Settings window (also in Rofi / the launcher); see docs/SETTINGS.md
@@ -164,7 +164,7 @@ Keep this package folder: the `docs/` pages are read from here.
 
 ## 3. First-time install
 
-Each step is small and checked before the next. Stop and send me the output if anything prints an error.
+The installer is a terminal menu. It shows what it will do and waits for your OK before it touches anything. You can still do every step by hand (below).
 
 1. **Read-only audit.** Nothing is changed.
    ```bash
@@ -172,11 +172,14 @@ Each step is small and checked before the next. Stop and send me the output if a
    qs --version
    ls ~/.config/hypr ~/.config/quickshell 2>/dev/null
    ```
-2. **Install the files.** This makes a backup first and starts nothing.
+2. **Run the installer** (as your normal user, not root).
    ```bash
    cd ~/path/to/kurenai
    bash install.sh
    ```
+   Choose **New install**, then **Full**, **Minimal** or **Customize**. Read the review (arrow keys scroll, Enter continues, `q` goes back), then confirm.
+   `bash install.sh --full --dry-run` prints the same review and changes nothing. All flags: `bash install.sh --help`.
+   What the installer switches on for you (each is one reversible step, and it checks `hyprctl configerrors` after the appearance line and takes it out again if Hyprland reports new errors): the appearance module, the keybinds (only if the clash check is clean), notification ownership, start with the session, and starting the shell. It never switches on the lock screen.
 3. **Health check** (read-only). Fix any `[warn]` you care about. Missing optional tools are normal.
    ```bash
    kurenai-ctl validate
@@ -185,33 +188,14 @@ Each step is small and checked before the next. Stop and send me the output if a
    ```bash
    kurenai-ctl debug
    ```
-   Check the bar, workspace clicks, `notify-send 'KURENAI' 'hello'` and each panel before continuing.
-   Two things must not appear: a second bar, and `Could not register notification server`. Either means another
-   notification daemon (mako, dunst, swaync) still owns the service: see step 7.
-5. **Enable the theme** (one marked line added to `hyprland.lua`; a backup is made first).
-   ```bash
-   kurenai-ctl enable
-   hyprctl configerrors        # an empty result means no errors
-   ```
-6. **Keybinds.** Look for clashes first, then enable.
-   ```bash
-   kurenai-ctl binds-check
-   kurenai-ctl enable-binds
-   kurenai-ctl binds-check     # each KURENAI chord should now be bound exactly once
-   ```
-   Rofi fallback: `SUPER + SHIFT + SPACE`. It works even if Quickshell is not running.
-7. **Notifications.** Only one program may own `org.freedesktop.Notifications`.
-   ```bash
-   kurenai-ctl notif-status      # who owns it now, where it is started
-   kurenai-ctl notif-takeover    # stops the running mako/dunst/swaync (remembers which)
-   kurenai-ctl start
-   notify-send 'KURENAI' 'hello'
-   ```
-   Also comment out the old daemon's autostart in your Hyprland config. Undo any time: `kurenai-ctl notif-restore`.
-8. **Start with the session** (one marked line).
-   ```bash
-   kurenai-ctl enable-autostart
-   ```
+   Check the bar, workspace clicks, `notify-send 'KURENAI' 'hello'` and each panel. Two things must not appear: a second bar, and `Could not register notification server`. Either means another notification daemon (mako, dunst, swaync) still owns the service: `kurenai-ctl notif-takeover`.
+
+**By hand instead of the menu:** `bash installer/deploy.sh` copies the files (backup first) and switches nothing on. Then, one at a time:
+
+5. `kurenai-ctl enable` (one marked line), then `hyprctl configerrors` (empty = fine).
+6. `kurenai-ctl binds-check`, then `kurenai-ctl enable-binds`, then `binds-check` again (each KURENAI chord bound exactly once). Rofi fallback: `SUPER + SHIFT + SPACE`.
+7. `kurenai-ctl notif-status`, `kurenai-ctl notif-takeover`, `kurenai-ctl start`, `notify-send 'KURENAI' 'hello'`. Undo: `kurenai-ctl notif-restore`.
+8. `kurenai-ctl enable-autostart`.
 9. **Lock screen, in this order.** Read [docs/LOCK-SCREEN.md](LOCK-SCREEN.md) first. The short version:
    `kurenai-ctl lock-preview` (real password check, locks nothing) then `enable-lock`, `lock-start`, open a TTY with
    `Ctrl+Alt+F3` as a safety net, and only then `kurenai-ctl lock`.
@@ -222,15 +206,14 @@ Each step is small and checked before the next. Stop and send me the output if a
 
 ## 4. Updating
 
-`install.sh` is safe to re-run. It never edits `hyprland.lua` and never starts or stops anything.
+`install.sh` is safe to re-run. Pick **Upgrade or repair** (or `bash install.sh --upgrade`): it asks nothing, installs no packages, never edits `hyprland.lua`, and restarts the shell only if it is running (`--no-restart` leaves it). It also checks `launcher.json`, `runhistory.json`, `palette.json` and `settings.json`: one that is not valid JSON is moved to `~/.local/share/kurenai/replaced-<timestamp>/corrupt-<name>` and a fresh one is made, so a corrupt file can no longer stop the shell from starting.
 
 ```bash
-kurenai-ctl backup                       # optional: the installer also makes one
 cd ~/path/to/new/kurenai
-bash install.sh
-kurenai-ctl validate
-kurenai-ctl restart                      # the shell picks up the new QML
+bash install.sh --upgrade
 ```
+
+It ends with the health check and a list of any wanted packages that are missing. A receipt of the last run is in `~/.local/share/kurenai/install.conf`.
 
 What the installer does with what you already have:
 
