@@ -21,6 +21,8 @@ import Quickshell.Io
 //   qs -c kurenai ipc call overview toggle|open|close   (workspace overview: live previews, search, jump to 1-99)
 //   qs -c kurenai ipc call osd brightness            (shows the brightness OSD; see `kurenai-ctl media-binds`)
 //   qs -c kurenai ipc call theme toggle|sync|next     (wallpaper colours on/off, recolour now, next colour style)
+//   qs -c kurenai ipc call exit start logout|reboot|poweroff|test   (the exit screen; kurenai-session calls this. Prints ok or busy)
+//   qs -c kurenai ipc call exit status|cancel
 //   qs -c kurenai ipc call shell closeAll
 //   qs -c kurenai ipc show                            (lists every target and function)
 Scope {
@@ -109,6 +111,13 @@ Scope {
         function toggle(): void { ThemeCtl.toggle(); }
         function sync(): void { ThemeCtl.resync(); }
         function next(): void { ThemeCtl.nextType(); }
+    }
+
+    IpcHandler {
+        target: "exit"
+        function start(kind: string): string { return ExitState.begin(kind); }
+        function cancel(): void { ExitState.cancel(); }
+        function status(): string { return ExitState.active ? "busy" : "ready"; }
     }
 
     IpcHandler {

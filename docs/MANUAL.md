@@ -78,7 +78,7 @@ for you. Commands marked **sudo** change your system; read them before running t
 | `nm-connection-editor` | joining new Wi-Fi networks (opened, never handled by the shell) | row says to use `nmtui` or `nmcli` |
 | `pwvucontrol` or `pavucontrol` | Sound shortcut | shortcut hidden |
 | `blueman` or `overskride` | Bluetooth shortcut | shortcut hidden |
-| `hyprshutdown` | graceful log out | log out uses Hyprland's own exit |
+| `hyprshutdown` | the fallback exit screen, used when the shell is not running or `exitScreen` says so; the KURENAI screen needs nothing extra ([EXIT.md](EXIT.md)) | log out uses Hyprland's own exit; restart and shut down are plain `systemctl` |
 | `hyprlock`, `swaylock`, `gtklock`, `waylock` | only as a **fallback** "Lock" if the KURENAI lock is not running | not needed with the KURENAI lock |
 
 Package names: `adwaita-fonts`, `ttf-jetbrains-mono-nerd`, `awww` and `hyprsunset` were confirmed in the official Arch
@@ -103,14 +103,16 @@ kurenai/
 │   ├── kurenai-hypr              monitors and input with an auto-revert timer (used by the window; usable alone)
 │   ├── kurenai-lock-supervisor   restarts the locker if it crashes (gives up after 4 crashes in 60 s)
 │   ├── kurenai-clip              clipboard-history engine (cliphist + wl-clipboard)
+│   ├── kurenai-session           log out / restart / shut down, closing apps first (exit screen); docs/EXIT.md
+│   ├── kurenai-exit              the helper behind the exit screen: closes the windows, waits, leaves; docs/EXIT.md
 │   ├── kurenai-sysmon            read-only system snapshot for the monitor panel
 │   ├── kurenai-icons             finds icon files in every installed theme (launcher icons Qt cannot find); `kurenai-ctl icons-check`
 │   └── kurenai-cursor-build      builds the cursor theme (Xcursor + hyprcursor) from SVGs; used by `kurenai-ctl enable-cursor` and the cursor app colours
 ├── rofi/kurenai.rasi             Rofi theme (installed to ~/.config/rofi/themes/)
 ├── matugen/                      templates for wallpaper colours (installed to ~/.local/share/kurenai/matugen/)
-├── extras/                       app colour templates + renderer (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor; to ~/.local/share/kurenai/extras/)
+├── extras/                       app colour templates + renderer (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor hyprtoolkit; to ~/.local/share/kurenai/extras/)
 ├── hypr/                         all opt-in; only kurenai.lua is KURENAI's own
-│   ├── kurenai.lua               appearance (borders, gaps, rounding, shadow, motion)
+│   ├── kurenai.lua               appearance (borders, gaps, rounding, shadow, dimming, motion; docs/LOOK-AND-MOTION.md)
 │   ├── kurenai-binds.lua         15 keybinds (launcher + its Run/Prime/Walls tabs, panels, lock, clipboard, monitor, shortcuts)
 │   ├── kurenai-autostart.lua     start the shell with the session
 │   ├── kurenai-lock.lua          lock-screen crash recovery + supervisor start
@@ -265,7 +267,7 @@ Inside panels (every panel: `Esc` closes, click outside closes):
 | Shortcuts | type to filter (every word must match), `Up/Down`, `PageUp/PageDown`, `Home/End` |
 | Calendar | arrows move the selected day, `PageUp/PageDown` change month, `Home` goes to today |
 | Quick settings | `Tab` moves between controls, `Space/Enter` activates, `Left/Right` moves sliders |
-| Power menu | nothing is pre-focused; Log out, Reboot and Shut down need a **second** click (it cancels itself after 10 s) |
+| Power menu | nothing is pre-focused; Log out, Reboot and Shut down need a **second** click (it cancels itself after 10 s); then your apps are closed first behind the exit screen (Cancel, or Force quit after 8 s: [EXIT.md](EXIT.md)) |
 
 There is deliberately no bind on `Ctrl+X`, `Ctrl+C` or `Ctrl+V`: a compositor-level bind would swallow them in every app.
 
@@ -311,7 +313,7 @@ Quickshell reloads QML when you save a file, so most changes appear immediately.
 | Clipboard retention / disable | `Config.qml`: `clipboardRetentionDays`, `clipboardEnabled` | |
 | Wallpaper folders, transition, grid size; Run history | `Config.qml`: `wallpaperDirs`, `wallpaperTransition`, `wallpaperColumns`, `runHistory`... | [docs/LAUNCHER.md](LAUNCHER.md) |
 | Where the shortcuts page reads | `Config.qml`: `hyprMainFile` | only if your config is not at `~/.config/hypr/hyprland.lua` |
-| Window borders, gaps, rounding, blur | top of `~/.config/hypr/kurenai.lua` and the values below it | `ENABLE_BLUR` is off: it costs GPU on hybrid-graphics laptops. `FLOAT_ACCENT` gives floating windows a teal frame |
+| Window borders, gaps, rounding, dimming, blur, animations | top of `~/.config/hypr/kurenai.lua` and the values below it | `ENABLE_BLUR` is off: it costs GPU on hybrid-graphics laptops. `FLOAT_ACCENT` gives floating windows a teal frame. `DIM_INACTIVE`, `ROUNDING_POWER`, `LANTERN`: see [LOOK-AND-MOTION.md](LOOK-AND-MOTION.md) |
 | Keybinds | `~/.config/hypr/kurenai-binds.lua` | one `{ "CHORD", command }` per line; then `hyprctl reload` |
 
 After editing the main `Theme.qml`, run `kurenai-ctl lock-sync-theme` so the lock screen matches.

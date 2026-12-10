@@ -24,7 +24,7 @@ kurenai-settings --debug   open it in this terminal with the live log (to see a 
 |---|---|---|
 | Overview | shell running or not, Start / Stop / Restart, health check, bind check, backup, which hooks are active, which programs were found | `kurenai-ctl start/stop/restart/validate/binds-check/backup/status --json` |
 | Colours | follow the wallpaper on/off, scheme (9), accent, contrast, Hyprland borders and Rofi follow, recolour now, reset | `kurenai-ctl theme ...` |
-| App colours | attach / detach kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Firefox; follow wallpaper; apply now; Firefox start page and script layer | `kurenai-ctl theme extra(s) ...` |
+| App colours | attach / detach kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Firefox, the exit screen; follow wallpaper; apply now; Firefox start page and script layer | `kurenai-ctl theme extra(s) ...` |
 | Wallpaper | thumbnails of your wallpaper folders (click to set), folders, transition, Walls tab options | `kurenai-ctl wallpaper list/set/current`, `kurenai-conf` |
 | Launcher | behaviour settings, favourites and Prime favourites (add, reorder, remove), clear recents, reset | `kurenai-conf set/fav/recent`, `kurenai-ctl reset-launcher` |
 | Rofi | is the KURENAI theme installed and used; follow the colours | `kurenai-ctl rofi-theme`, `theme rofi` |

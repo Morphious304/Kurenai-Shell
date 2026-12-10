@@ -84,11 +84,11 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 | **Clipboard history** | `cliphist` front-end with pins and one-key wipe. `SUPER + V` |
 | **System monitor** | Read-only CPU / memory / disk / temperature snapshot. `SUPER + I` |
 | **Shortcuts page** | Every shortcut in your Hyprland config, searchable, and checked against what Hyprland says is bound. `SUPER + /` |
-| **Power menu** | Lock, log out, reboot, shut down; the destructive ones need a second click. `SUPER + ESC` |
+| **Power menu** | Lock, log out, reboot, shut down; the destructive ones need a second click. `SUPER + ESC`. Leaving closes your apps first, behind an ink-and-seal exit screen with Cancel ([docs/EXIT.md](docs/EXIT.md)) |
 | **Lock screen** | A separate process with a crash supervisor, password and optional fingerprint |
 | **Settings app** | 15 pages: Overview, Colours, App colours, Wallpaper, Launcher, Rofi, Bar and panels, Notifications, Clipboard, Keybinds, Startup and hooks, Lock screen, Display and input, Backup and restore, Logs and checks |
 | **Wallpaper colours** | [matugen](https://github.com/InioX/matugen) recolours the shell, lock screen, Rofi and window borders from your wallpaper |
-| **App colours** | kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Pacsea, lazygit, Firefox and the cursor can follow the same palette, each one only when you attach it |
+| **App colours** | kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Pacsea, lazygit, Firefox, the cursor and the exit screen can follow the same palette, each one only when you attach it |
 | **Cursor** (optional) | The **Sumi** ink-brush cursor in **Xcursor and hyprcursor**, 21 shapes. It follows the wallpaper colours. `kurenai-ctl enable-cursor` |
 | **Glass** (optional, experimental) | Blur and edge light behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin |
 
@@ -138,7 +138,7 @@ sudo pacman -S adwaita-fonts ttf-jetbrains-mono-nerd noto-fonts-cjk
 | NVIDIA Prime tab (hybrid laptops) | `nvidia-prime` (provides `prime-run`) |
 | Media keys, test notifications | `playerctl`, `libnotify` |
 | Shortcuts in quick settings | `nm-connection-editor`, `pwvucontrol` or `pavucontrol`, `blueman` or `overskride` |
-| Graceful log out | `hyprshutdown` |
+| The fallback exit screen (the KURENAI one needs nothing extra) | `hyprshutdown` |
 | App colours (attach any of these) | `adw-gtk-theme`, `qt6ct` / `qt5ct`, `kitty`, `btop`, `yazi`, `zathura`, `neovim`, `spicetify`, `pacsea`, `lazygit`, `firefox` |
 | Glass effects | the `hyprglass` plugin, built with `hyprpm` (see [Glass](#glass-optional-and-experimental)) |
 
@@ -267,7 +267,7 @@ Bound to a key you do not like? Edit `~/.config/hypr/kurenai-binds.lua` or use t
 | Firefox | `kurenai-ctl theme extra firefox on` ([docs/FIREFOX.md](docs/FIREFOX.md)) |
 | Fonts, sizes, radii, animation speed | `~/.config/quickshell/kurenai/Theme.qml` |
 | Behaviour (OSDs, docking, limits, wallpaper folders) | `~/.config/quickshell/kurenai/Config.qml` |
-| Window borders, gaps, rounding | `~/.config/hypr/kurenai.lua` |
+| Window borders, gaps, rounding, dimming, animations | `~/.config/hypr/kurenai.lua` ([docs/LOOK-AND-MOTION.md](docs/LOOK-AND-MOTION.md)) |
 
 Quickshell reloads QML when you save, so most edits show up straight away. The palette is vermilion `#F04436`, charcoal `#242424`, bone `#F4E8BE`, with teal and rose as quiet secondaries.
 
@@ -373,6 +373,8 @@ If something misbehaves, start with `kurenai-ctl validate`, then [docs/TROUBLESH
 | [LOCK-SCREEN](docs/LOCK-SCREEN.md) | how the lock works, and how to get out if it misbehaves |
 | [PANELS](docs/PANELS.md) · [CLIPBOARD-AND-SYSMON](docs/CLIPBOARD-AND-SYSMON.md) · [SHORTCUTS-PAGE](docs/SHORTCUTS-PAGE.md) · [WORKSPACES](docs/WORKSPACES.md) | the individual panels |
 | [CURSOR](docs/CURSOR.md) | the Sumi cursor: quick way, by hand (Xcursor and hyprcursor), follows the theme |
+| [EXIT](docs/EXIT.md) | leaving: the exit screen, `kurenai-session`, the black-screen option |
+| [LOOK-AND-MOTION](docs/LOOK-AND-MOTION.md) | the Hyprland window look and animations: what they are, why, the knobs |
 | [GLASS](docs/GLASS.md) | the optional hyprglass module |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | symptoms and fixes |
 | [CHANGELOG](docs/CHANGELOG.md) | what changed, newest first |

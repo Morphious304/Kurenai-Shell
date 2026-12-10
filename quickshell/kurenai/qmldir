@@ -19,6 +19,7 @@ singleton Keybinds 1.0 Keybinds.qml
 singleton Wm 1.0 Wm.qml
 singleton FocusGuard 1.0 FocusGuard.qml
 singleton ThemeCtl 1.0 ThemeCtl.qml
+singleton ExitState 1.0 ExitState.qml
 BarItem 1.0 BarItem.qml
 Divider 1.0 Divider.qml
 Emblem 1.0 Emblem.qml
@@ -59,3 +60,4 @@ MeterRow 1.0 MeterRow.qml
 ClipboardPanel 1.0 ClipboardPanel.qml
 SysMonPanel 1.0 SysMonPanel.qml
 ShortcutsPanel 1.0 ShortcutsPanel.qml
+ExitScreen 1.0 ExitScreen.qml

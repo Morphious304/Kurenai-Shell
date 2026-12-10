@@ -78,6 +78,9 @@ panels|mediaBarChars|int|28|8|80||Media text length|Characters of Title - Artist
 panels|firstDayOfWeek|int|-1|-1|6||First day of week|-1 = your locale, 0 = Sunday, 1 = Monday.
 power|lockTools|list|["hyprlock", "swaylock", "gtklock", "waylock"]||||Fallback lockers|Only used when the KURENAI lock screen is not running.
 power|lockBeforeSuspend|bool|true||||Lock before suspend|Suspend from the power menu locks first.
+power|gracefulExit|bool|true||||Close apps first on exit|Log out, restart and shut down from the power menu close your apps one by one and wait for them, with an exit screen. Off: log out is Hyprland exit, restart and shut down are plain systemctl.
+power|exitScreen|enum|kurenai|||kurenai,hyprshutdown|Exit screen|Which exit screen to show first. kurenai = the exit screen drawn by the shell (ink and seal); hyprshutdown = the stock Hyprland one (if installed). The other is used when the first is not available.
+power|exitVt|int|0|0|12||Console after exit|0 = off. NVIDIA with SDDM only: switch to this console (try 1) when Hyprland has exited, so the login screen is not left black. Needs a passwordless sudo rule for chvt; see docs/EXIT.md.
 shortcuts|hyprMainFile|string|||||Hyprland main file|Empty = ~/.config/hypr/hyprland.lua. Everything it requires is followed.
 shortcuts|shortcutsVisibleRows|int|12|5|30||Shortcut rows|Rows visible before the list scrolls.
 osd|osdTimeout|int|1400|400|6000||OSD time (ms)|How long the on-screen display stays.

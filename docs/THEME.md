@@ -65,7 +65,7 @@ Animated GIF wallpapers: matugen reads the first frame.
 - Hyprland re-reads its config on every change (`hyprctl reload`), which can flash for a frame; switch off with `theme hypr off`.
 - matugen 4.x needs `--prefer` when there is no terminal and 2.x rejects it; `kurenai-ctl` asks matugen which it supports.
 
-## App colours (kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Firefox)
+## App colours (kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Firefox, the exit screen)
 
 The same colours can follow into other apps. Each app is **off until you attach it**, one at a time:
 
@@ -91,6 +91,7 @@ returns the app to *your* own look instead. Before any change to a config file o
 | **btop** | `~/.config/btop/themes/kurenai.theme` (background transparent) | `color_theme = "kurenai"` in `btop.conf` (old value saved) | running btop, by itself (SIGUSR2) |
 | **yazi** | `~/.config/yazi/flavors/kurenai.yazi/flavor.toml` | a managed `[flavor]` block in `theme.toml` (left alone, with a note, if you already have a `[flavor]` section) | restart yazi |
 | **zathura** | `~/.config/zathura/kurenai-colors` | a managed `include kurenai-colors` block in `zathurarc` | new windows |
+| **hyprtoolkit** (the fallback exit screen of hyprshutdown) | `~/.config/hypr/kurenai-hyprtoolkit.conf` (8 colours, corner radii, the shell font, a larger title) | one managed `source = kurenai-hyprtoolkit.conf` block at the END of `~/.config/hypr/hyprtoolkit.conf` (created if you have none; your own lines above it stay; `off` puts the file back byte for byte). Needs `hyprshutdown`. See [EXIT.md](EXIT.md) | the next exit screen |
 | **Neovim** | `~/.config/nvim/colors/kurenai.lua` and `plugin/kurenai-watch.lua` | nothing in your config. You choose the scheme: `vim.cmd.colorscheme("kurenai")`. The watcher reloads it live while it is active. Transparent background by default; `vim.g.kurenai_transparent = false` for a solid one | running Neovim, while `kurenai` is the active scheme |
 | **Spicetify** | `~/.config/spicetify/Themes/kurenai/color.ini` (+ an empty `user.css` that is never overwritten) | nothing. You run `spicetify config current_theme kurenai` and, with Spotify closed, `spicetify apply` yourself, because applying patches Spotify | after `spicetify apply` |
 | **Pacsea** | `~/.config/pacsea/theme.conf` (all 16 colour roles) | your own `theme.conf` is saved first (and a timestamped backup); `off` puts it back byte for byte. Pacsea reports duplicate keys instead of resolving them, so a managed block would not work: the whole file is KURENAI's while attached | a running Pacsea: press `Ctrl+R` (its own reload); otherwise the next start. If `settings.conf` has `use_terminal_theme = true`, Pacsea ignores theme.conf |

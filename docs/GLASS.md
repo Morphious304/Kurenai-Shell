@@ -55,6 +55,9 @@ Undo: `kurenai-ctl disable-glass` and `kurenai-conf reset glassOpacity`.
 
 Limits: a freeze later than 30 s after login is not caught (use `disable-glass` from a TTY). A hard power-off within 30 s of logging in also trips it; `glass-reset` undoes that. The log is `~/.local/state/kurenai/glass-start.log`.
 
+## Applying glass without logging out
+`kurenai-ctl glass-now` loads the plugin in this session if needed and then re-reads your config. Use it instead of a bare `hyprpm reload`: that loads the plugin with its own defaults, and the KURENAI settings (tint, glass on the bar and panels) only apply once the config is read again with the plugin present. It refuses while the safety net has glass off (`kurenai-ctl glass-reset` first).
+
 ## Knobs in kurenai-glass.lua
 
 - `PROFILE = "full"` or `"lite"`. Lite: no grain, no edge line, less bend, 2 blur passes, no glass on the shell (windows only). Use it on battery or if the GPU struggles.

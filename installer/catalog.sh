@@ -37,7 +37,7 @@ libnotify|libnotify|O|Media|1|1|-|-|libnotify|notify-send, for test notification
 nm-editor|nm-connection-editor|O|Quick settings shortcuts|0|1|-|-|nm-connection-editor|Network settings button.
 pwvucontrol|pwvucontrol|O|Quick settings shortcuts|0|1|-|-|pwvucontrol|Audio settings button (pavucontrol also works).
 blueman|blueman|O|Quick settings shortcuts|0|1|-|-|blueman|Bluetooth settings button (overskride also works).
-hyprshutdown|hyprshutdown|O|Power|0|1|-|-|hyprshutdown|Graceful log out.
+hyprshutdown|hyprshutdown|O|Power|0|1|-|-|hyprshutdown|The fallback exit screen, used when the KURENAI exit screen is not available.
 kitty|kitty|O|Terminal|0|0|-|-|kitty|A terminal for the launcher Run tab. Added by default only when no terminal is found.
 librsvg|librsvg|O|Cursor|0|1|-|cursor|librsvg|rsvg-convert, to recolour the Sumi cursor (Xcursor).
 xcursorgen|xorg-xcursorgen|O|Cursor|0|1|-|cursor|xorg-xcursorgen|xcursorgen, to recolour the Sumi cursor (Xcursor).
@@ -83,6 +83,7 @@ qt|qt6ct|qt6ct colour scheme
 btop|btop|btop theme
 yazi|yazi|yazi theme
 zathura|zathura|zathura colours
+hyprtoolkit|hyprshutdown|fallback exit screen colours (hyprshutdown)
 nvim|neovim|a Neovim colour scheme file
 spicetify|spicetify-cli|spicetify colours
 pacsea|pacsea|pacsea theme.conf

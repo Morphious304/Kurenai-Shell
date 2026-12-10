@@ -94,9 +94,18 @@ Last resort, ends your session and loses unsaved work: `pkill -x Hyprland`.
 ## Glass (hyprglass)
 - **Freeze at start after `enable-glass`:** from a TTY (Ctrl+Alt+F3 before logging in) run `kurenai-ctl disable-glass`, then update KURENAI. The first version loaded the plugin too early. Full steps and the read-only commands that show what happened: [GLASS.md](GLASS.md), "If it froze your machine".
 - **Glass switched itself off:** the last start with glass did not reach 30 s. `kurenai-ctl glass-status` shows the log. When you know why, `kurenai-ctl glass-reset`.
+- **Terminal looks flat see-through, or the bar and panels are fully transparent with no blur, even after `hyprpm reload`:** a bare `hyprpm reload` loads the plugin with its own defaults only. Run `kurenai-ctl glass-status`; if it says the safety net has glass OFF, run `kurenai-ctl glass-reset`. Then `kurenai-ctl glass-now`, which loads the plugin and re-reads the config. The shell also needs `kurenai-conf set glassOpacity 72`.
 - **The plugin is not loaded after login:** `kurenai-ctl glass-status` says which part is missing (hook, hyprpm entry, a second loader, a paused plugin).
 - **"Paused: built for Hyprland X, running Y":** `hyprpm update`, then log out and in.
 - **Loaded, but nothing looks like glass:** glass needs translucency. Bar and panels: `kurenai-conf set glassOpacity 72`. Windows: the app's own opacity (kitty: `background_opacity`).
+
+## Logging out, restarting, shutting down
+- **The exit screen does not appear, the power menu just does it.** `kurenai-session status` says why: the shell is not running or is older than the exit screen (`kurenai-ctl restart`), `~/.local/bin/kurenai-exit` is missing (run `bash install.sh --upgrade`), `gracefulExit` is off, or you are not inside Hyprland.
+- **I get Hyprland's plain teal screen, not the ink and seal one.** That is the fallback (`hyprshutdown`). `kurenai-session status` says why the KURENAI screen was not used, usually the shell not running or `kurenai-exit` not installed. Check `kurenai-conf get exitScreen` is `kurenai`.
+- **It sat on the exit screen.** An app is not closing: the small card at the bottom says which; answer its save window, or press **Force quit** (after 8 s, twice). **Cancel** (or `Esc`) gets you back to the desktop. After a real restart or shut down was started the screen stays until the session ends; if it does not, a **Close** button appears after 20 s.
+- **Restart or shut down logged me out but the computer stayed on.** Run `kurenai-conf set gracefulExit false` (back to the plain commands at once) and tell me what `kurenai-session status` and `journalctl -b -1 | tail -n 40` show.
+- **Black screen after logging out (NVIDIA, SDDM).** `exitVt`: [docs/EXIT.md](docs/EXIT.md), "A black screen after logging out". It needs a sudo rule only you can add.
+- **The fallback screen (hyprshutdown) has Hyprland's teal colours.** Attach the colours: `kurenai-ctl theme extra hyprtoolkit on`, then `kurenai-session test hyprshutdown`.
 
 ## Still stuck
 

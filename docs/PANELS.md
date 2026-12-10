@@ -26,7 +26,7 @@ Keyboard: Tab moves between controls (teal ring), Space/Enter activates, Left/Ri
 | Calendar | plain date maths, no network. Click the clock, or `SUPER+C` | nothing | n/a |
 | Volume / mic / media OSD | watches PipeWire and MPRIS, so your `wpctl`/`playerctl` keys work unchanged | nothing | n/a |
 | Brightness slider + OSD | live: `udevadm monitor` reports every backlight change (Fn keys, `brightnessctl`, auto-dim) | `udevadm` (part of systemd) | slider refreshes twice a second while the panel is open; OSD needs `kurenai-ctl media-binds` |
-| Power menu | `systemctl suspend/reboot/poweroff`, Hyprland exit (or `hyprshutdown`), your lock tool | a lock tool for the Lock entry | no Lock entry, never assumed |
+| Power menu | `systemctl suspend`; log out, reboot and shut down through `kurenai-session` (closes apps first behind the exit screen, drawn by the shell; else `hyprshutdown`; else Hyprland exit / `systemctl reboot` / `systemctl poweroff`: [EXIT.md](EXIT.md)); your lock tool | a lock tool for the Lock entry | no Lock entry, never assumed |
 
 - **Confirmation:** Log out / Reboot / Shut down need a second click (cancels itself after 10 s). Nothing is pre-focused, so opening the
   menu or pressing Enter on it never runs anything. Nothing runs through `sudo`.

@@ -29,6 +29,7 @@ ShellRoot {
     ClipboardPanel {}
     SysMonPanel {}
     WorkspaceOverview {}
+    ExitScreen {}
 
     Ipc {}
 }

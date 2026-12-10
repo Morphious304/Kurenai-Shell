@@ -92,6 +92,7 @@ Usage: kurenai-ctl <command>
   enable-glass       optional hyprglass plugin: add ONE marked line that loads it at every start AND applies the KURENAI glass settings
   disable-glass      remove that line
   glass-reset        clear the safety switch (glass.disabled) so glass may load again after a start that did not finish
+  glass-now          load the plugin in THIS session and re-read the config so the KURENAI glass settings apply (a bare `hyprpm reload` does not do the second part)
   glass-status       read-only report: hook, plugin file, running plugin state, config errors, shell translucency
   enable-cursor [SIZE]  the KURENAI "Sumi" cursor: installs the theme (Xcursor + hyprcursor), adds ONE marked line that sets it for the session, and makes it follow the wallpaper colours
   disable-cursor     remove that line, stop following, put the previous cursor back in the running session
@@ -151,7 +152,7 @@ Usage: kurenai-ctl <command>
   theme contrast N   -1 .. 1 (0 = standard)         theme accent wallpaper|vermilion   (vermilion = only neutrals follow)
   theme hypr on|off  Hyprland borders follow too     theme rofi on|off   Rofi theme follows too
   theme reset        built-in colours everywhere and forget the theme settings
-  theme extras       app colours (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox): state; also: extras apply|follow on|off|reset
+  theme extras       app colours (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor hyprtoolkit): state; also: extras apply|follow on|off|reset
   theme extra <name> on|off   attach / detach one app (on = one-time setup in that app's config after a backup, then colours)
   theme-apply [--auto] <image>   recolour from a specific image (the Walls tab calls this)
   wallpaper current|list [--json]|set <image>   what awww shows / the images in your wallpaper folders / set one (then recolour if wallpaper colours are on)
@@ -400,6 +401,27 @@ cmd_glass_status_short() {
   echo "         hyprpm enable hyprglass"
   echo "       then log out and in. Full report: kurenai-ctl glass-status"
 }
+# Loads the plugin in the running session (what `hyprpm reload -n` does by hand) AND re-reads the config. The second part matters:
+# `hyprpm reload` alone gives the plugin its own defaults, and the KURENAI settings (tint, the shell's bar and panels) are only
+# applied when the config is read again with the plugin present. Refuses while the safety net has glass switched off, because
+# kurenai-glass.lua then skips every glass setting on purpose.
+cmd_glass_now() {
+  local d f="$HYPR_DIR/hyprland.lua"; d="$(glass_state)"
+  if ! { have hyprctl && hyprctl version >/dev/null 2>&1; }; then warn "not inside a Hyprland session"; return 1; fi
+  if ! hook_active "$f" "$MARK_GLASS"; then warn "the glass hook is off, so the settings would not be applied. Run: kurenai-ctl enable-glass"; return 1; fi
+  if [ -e "$d/glass.disabled" ]; then
+    warn "the safety net switched glass OFF (the last start with glass did not finish), so kurenai-glass.lua skips every glass setting."
+    echo "         Why: tail -n 20 $d/glass-start.log     Then: kurenai-ctl glass-reset, and run glass-now again."
+    return 1
+  fi
+  if ! hyprctl plugin list 2>/dev/null | grep -qi hyprglass; then
+    have hyprpm || { warn "hyprpm not found: cannot load the plugin"; return 1; }
+    hyprpm reload -n || { warn "hyprpm reload failed (kurenai-ctl glass-status)"; return 1; }
+  fi
+  hyprctl reload >/dev/null 2>&1
+  cmd_glass_status
+}
+
 cmd_glass_status() {
   local f="$HYPR_DIR/hyprland.lua" so
   echo "hyprglass (optional plugin, https://github.com/hyprnux/hyprglass)"
@@ -434,6 +456,7 @@ cmd_glass_status() {
     local pl; pl="$(hyprctl plugin list 2>/dev/null)"
     if printf '%s' "$pl" | grep -qi hyprglass; then
       ok "plugin loaded in this session"
+      [ -e "$(glass_state)/glass.disabled" ] && warn "the plugin is loaded, but the safety net has glass OFF, so the KURENAI settings are NOT applied (windows get the plugin defaults, the shell none): kurenai-ctl glass-reset, then kurenai-ctl glass-now"
       printf '%s\n' "$pl" | grep -i 'Description:' | grep -qi 'Paused' && warn "it is PAUSED: $(printf '%s\n' "$pl" | grep -i 'Description:' | head -1 | sed 's/^[[:space:]]*//')  -> hyprpm update, then log out and in"
       hyprctl hyprglass status 2>/dev/null | sed 's/^/         /'
     else warn "plugin not loaded in this session"; fi
@@ -890,14 +913,14 @@ theme_restore_defaults_part() {
   return 0
 }
 
-# ------------------------------------------------------------------ app colours ("extras"): kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor
+# ------------------------------------------------------------------ app colours ("extras"): kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor hyprtoolkit
 # Each extra is a few templates (~/.local/share/kurenai/extras/<name>/) filled from the SAME colours the shell uses
 # (palette.json, or the built-in KURENAI colours when wallpaper colours are off), so apps and shell always match.
 #   theme extra <name> on   : one-time setup (a marked block / one setting in that app's own config, after a backup), then colours
 #   theme extra <name> off  : undo that setup and delete the generated files: the app goes back to your own look
 #   theme extras            : state of all of them        theme extras reset : detach every extra
 # Generated files are only ever written to places named in the extra's MANIFEST.
-EXTRAS_ALL="kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor"
+EXTRAS_ALL="kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor hyprtoolkit"
 EXTRAS_DIR="$STATE/extras"
 
 extra_known()    { case " $EXTRAS_ALL " in *" $1 "*) return 0 ;; esac; return 1; }
@@ -1217,6 +1240,18 @@ extra_setup_zathura() {
 }
 extra_teardown_zathura() { ex_block_remove "$CFG/zathura/zathurarc" hash; rm -f "$CFG/zathura/kurenai-colors"; return 0; }
 
+# hyprtoolkit: the library behind Hyprland's own small programs. hyprshutdown (the exit screen) is the one KURENAI relies on.
+# Its palette comes from ~/.config/hypr/hyprtoolkit.conf (hyprlang syntax, `source =` supported), so this is the same managed
+# block as kitty: one `source =` line at the END of your file (last value wins), the colours in a file of ours.
+extra_setup_hyprtoolkit() {
+  ex_need hyprshutdown "sudo pacman -S hyprshutdown, or the AUR if it is not in your repositories"
+  local f="$CFG/hypr/hyprtoolkit.conf" c; c="$(mktemp "$STATE/next/blk.XXXXXX")"
+  echo 'source = kurenai-hyprtoolkit.conf' > "$c"; ex_block_put "$f" hash "$c"; rm -f "$c"
+  echo "  hyprtoolkit.conf: one managed block added at the END ('source = kurenai-hyprtoolkit.conf'); anything you set above it stays unless the block sets it too."
+  echo "  It styles the exit screen (hyprshutdown, used by the power menu) and any other program built on hyprtoolkit. Try it: kurenai-session test"
+}
+extra_teardown_hyprtoolkit() { ex_block_remove "$CFG/hypr/hyprtoolkit.conf" hash; rm -f "$CFG/hypr/kurenai-hyprtoolkit.conf"; return 0; }
+
 extra_setup_nvim() {
   ex_need nvim "sudo pacman -S neovim"
   echo "  Installed: a 'kurenai' colorscheme and a small watcher (nvim/plugin/kurenai-watch.lua) that reloads it when the colours change."
@@ -1488,11 +1523,11 @@ cmd_theme_extras() {
   local act="${1:-status}"; [ $# -gt 0 ] && shift
   case "$act" in
     status)
-      echo "app colours (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor)   follow wallpaper changes: $([ "$(theme_get extras_follow 1)" = 1 ] && echo yes || echo no)"
+      echo "app colours (kitty gtk qt btop yazi zathura nvim spicetify pacsea lazygit firefox cursor hyprtoolkit)   follow wallpaper changes: $([ "$(theme_get extras_follow 1)" = 1 ] && echo yes || echo no)"
       echo "  colours now: $(theme_enabled && grep -q '"enabled": true' "$THEME_PAL" 2>/dev/null && echo 'from the wallpaper' || echo 'built-in KURENAI colours')"
       local x app state files d n
       for x in $EXTRAS_ALL; do
-        case "$x" in gtk) app="gsettings" ;; qt) app="qt6ct" ;; cursor) app="rsvg-convert" ;; *) app="$x" ;; esac
+        case "$x" in gtk) app="gsettings" ;; qt) app="qt6ct" ;; cursor) app="rsvg-convert" ;; hyprtoolkit) app="hyprshutdown" ;; *) app="$x" ;; esac
         state="off"; extra_attached "$x" && state="ATTACHED"
         n=0; files=0; for d in $(extra_dests "$x"); do n=$((n+1)); [ -e "$d" ] && files=$((files+1)); done
         printf '  %-10s %-9s app: %-9s files: %s/%s\n' "$x" "$state" "$(have "$app" && echo found || echo missing)" "$files" "$n"
@@ -2169,7 +2204,9 @@ cmd_validate() {
   else
     warn "no lock screen installed: the power menu has no Lock entry (run install.sh for the KURENAI lock, or install hyprlock)"
   fi
-  have hyprshutdown && ok "hyprshutdown (graceful log out)" || printf '  [ -- ] optional, not installed: hyprshutdown (log out uses Hyprland exit instead)\n'
+  have hyprshutdown && ok "hyprshutdown (closes apps first when you log out, restart or shut down)" || printf '  [ -- ] optional, not installed: hyprshutdown (log out uses Hyprland exit; restart and shut down are plain systemctl)\n'
+  [ -x "$HOME/.local/bin/kurenai-session" ] && ok "kurenai-session installed (the power menu uses it; try: kurenai-session status)" || warn "kurenai-session not installed (run install.sh): the power menu falls back to the plain commands"
+  [ -x "$HOME/.local/bin/kurenai-exit" ] && ok "kurenai-exit installed (the KURENAI exit screen uses it; try: kurenai-session test)" || warn "kurenai-exit not installed (run install.sh): log out / restart / shut down use hyprshutdown or the plain commands"
   local bline ke kn ce cn
   bline="$(grep -h 'XF86MonBrightnessUp' "$HYPR_DIR/hyprland.lua" 2>/dev/null | grep -v '^[[:space:]]*--' | head -1)"
   if [ -n "$bline" ]; then
@@ -2354,6 +2391,7 @@ case "${1:-}" in
   disable-glass)     cmd_disable_glass ;;
   glass-status)      cmd_glass_status ;;
   glass-reset)       cmd_glass_reset ;;
+  glass-now)         cmd_glass_now ;;
   enable-cursor)     shift; cmd_enable_cursor "$@" ;;
   disable-cursor)    cmd_disable_cursor ;;
   cursor-install)    cmd_cursor_install ;;

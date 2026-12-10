@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# kurenai-exit: the engine behind the KURENAI exit screen (quickshell/kurenai/ExitState.qml draws; this does the work).
+#
+#   kurenai-exit run logout|reboot|poweroff   ask every window to close, wait, then leave / restart / power off
+#   kurenai-exit run test                     the same screen with PRETEND apps: nothing is closed, nothing is left
+#   kurenai-exit cancel                       stop a running exit (windows that already closed stay closed)
+#   kurenai-exit force                        kill what is still open (SIGKILL; can lose unsaved work), then carry on
+#   kurenai-exit status                       "running" or "idle"
+#
+# Normally you do not run this yourself: the power menu calls `kurenai-session`, which asks the shell to show the exit screen,
+# and the shell runs `kurenai-exit run ...` and reads what it prints.
+#
+# What it does, in order:
+#   1. lists the windows Hyprland has (`hyprctl clients`) and asks each one to close (the same "close window" as the keybind,
+#      so an app with unsaved work opens its own "save changes?" window),
+#   2. watches. Windows that were open at the start are the "apps"; a window that APPEARS later (a save dialog) is never closed
+#      by this script: it is shown as "waiting for you", so you can answer it. Every ~5 s the apps still open are asked again,
+#   3. when every app is gone and nothing is waiting: a short pause for the screen to finish, then `hyprctl dispatch exit`
+#      (logout) or `systemctl reboot|poweroff` (still inside your session, as a plain non-root command: the same call the
+#      power menu always made). Nothing is run as root; the one opt-in exception is `exitVt` (see docs/EXIT.md).
+#
+# If hyprctl stops answering, it does NOT assume the windows are gone: it gives up (DONE failed) before touching the machine.
+#
+# What it prints (one record per change, fields separated by TAB), for the screen:
+#   BEGIN
+#   KIND <kind>
+#   PHASE closing | waiting | finishing
+#   COUNT <apps gone> <apps at the start>
+#   APP <address> <class> open | gone | new
+#   END
+# and at the very end one of:   DONE finished  |  DONE cancelled  |  DONE failed <reason>
+# "DONE finished" for a real exit means the final command has been started (the screen stays up until the session ends).
+#
+# The settings it reads (kurenai-conf): exitVt. The KURENAI_EXIT_* variables below exist for the test suite only.
+set -u
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/kurenai/settings.json"
+RT="${XDG_RUNTIME_DIR:-/tmp/kurenai-$(id -u)}/kurenai-exit"
+CTL="$RT/ctl"
+LOCK="$RT/lock"
+
+TICK="${KURENAI_EXIT_TICK:-0.25}"                 # seconds per step
+GRACE="${KURENAI_EXIT_GRACE:-16}"                 # steps before an app that is still open counts as "waiting" (4 s)
+REASK="${KURENAI_EXIT_REASK:-20}"                 # steps between asking the stragglers again (5 s)
+FINISH="${KURENAI_EXIT_FINISH:-4}"                # steps of "all closed" before the final command (1 s)
+SETTLE="${KURENAI_EXIT_SETTLE:-12}"               # steps to wait after Force quit before carrying on regardless (3 s)
+NEWSEEN="${KURENAI_EXIT_NEWSEEN:-3}"              # observations before a new window counts as "waiting for you"
+MAXFAIL="${KURENAI_EXIT_MAXFAIL:-8}"              # hyprctl failures in a row before giving up
+
+TAB=$'\t'
+have() { command -v "$1" >/dev/null 2>&1; }
+
+setting() {   # setting KEY DEFAULT
+  local v
+  v="$(grep -o "\"$1\"[[:space:]]*:[[:space:]]*[^,}[:space:]]*" "$CONF" 2>/dev/null | head -n 1 | sed 's/^[^:]*:[[:space:]]*//; s/"//g')"
+  [ -n "$v" ] && printf '%s' "$v" || printf '%s' "$2"
+}
+
+hc() { if have timeout; then timeout 3 hyprctl "$@"; else hyprctl "$@"; fi; }
+
+# ------------------------------------------------------------------------------------------------ lock + control file
+mkdir -p "$RT" 2>/dev/null && chmod 700 "$RT" 2>/dev/null
+
+running_pid() {   # prints the pid of a live engine, or nothing
+  local pid
+  pid="$(cat "$LOCK/pid" 2>/dev/null)"
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$pid" 2>/dev/null || return 1
+  grep -q 'kurenai-exit' "/proc/$pid/cmdline" 2>/dev/null || return 1     # a reused pid is not us
+  printf '%s' "$pid"
+}
+
+acquire() {
+  if mkdir "$LOCK" 2>/dev/null; then printf '%s\n' "$$" >"$LOCK/pid"; return 0; fi
+  running_pid >/dev/null && return 1
+  rm -rf "$LOCK"
+  mkdir "$LOCK" 2>/dev/null || return 1
+  printf '%s\n' "$$" >"$LOCK/pid"
+}
+
+send() {   # send cancel|force
+  running_pid >/dev/null || { echo "kurenai-exit: no exit is running" >&2; exit 1; }
+  printf '%s\n' "$1" >"$CTL"
+}
+
+# ------------------------------------------------------------------------------------------------ the windows
+# hyprctl's plain text list -> "address<TAB>class<TAB>pid" for every mapped window
+parse_clients() {
+  awk '
+    function flush() { if (addr != "" && mapped == 1) printf "%s\t%s\t%s\n", addr, (cls == "" ? "?" : cls), (pid == "" ? 0 : pid) }
+    /^Window [0-9a-fA-F]+ -> / { flush(); addr = "0x" $2; cls = ""; pid = ""; mapped = 1; next }
+    /^\tmapped: /  { mapped = $2; next }
+    /^\tclass: /   { sub(/^\tclass: /, ""); cls = $0; next }
+    /^\tpid: /     { pid = $2; next }
+    END { flush() }'
+}
+
+declare -A NOW=()          # address -> "class<TAB>pid", the windows there are right now
+NOWORDER=()
+observe() {   # returns 1 if hyprctl did not answer
+  local out a c p
+  out="$(hc clients 2>/dev/null)" || return 1
+  NOW=(); NOWORDER=()
+  while IFS=$'\t' read -r a c p; do
+    [ -n "$a" ] || continue
+    c="${c//[$'\t\r\n']/ }"
+    NOW[$a]="$c$TAB$p"; NOWORDER+=("$a")
+  done < <(printf '%s\n' "$out" | parse_clients)
+  return 0
+}
+
+lua_config() { [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]; }
+
+close_win() {   # ask one window to close (the same as the close-window keybind)
+  if lua_config; then hc dispatch "hl.dsp.window.close({ window = 'address:$1' })" >/dev/null 2>&1
+  else hc dispatch closewindow "address:$1" >/dev/null 2>&1; fi
+}
+
+exit_arg() { if lua_config; then printf '%s' 'hl.dsp.exit()'; else printf '%s' 'exit'; fi; }
+
+# ------------------------------------------------------------------------------------------------ what is shown
+KIND=""; LAST=""
+INIT=(); INITCLS=(); declare -A ISINIT=()
+TOTAL=0; GONE=0
+declare -A SEEN=()         # new windows: how many times in a row they were there
+
+emit() {   # emit PHASE : one record, only if something changed
+  local out i a st
+  out="BEGIN"
+  out+=$'\n'"KIND${TAB}$KIND"
+  out+=$'\n'"PHASE${TAB}$1"
+  out+=$'\n'"COUNT${TAB}$GONE${TAB}$TOTAL"
+  for i in "${!INIT[@]}"; do
+    a="${INIT[$i]}"
+    if [ -n "${NOW[$a]+x}" ]; then st=open; else st=gone; fi
+    out+=$'\n'"APP${TAB}$a${TAB}${INITCLS[$i]}${TAB}$st"
+  done
+  for a in "${NOWORDER[@]}"; do
+    [ -n "${ISINIT[$a]+x}" ] && continue
+    [ "${SEEN[$a]:-0}" -ge "$NEWSEEN" ] || continue
+    out+=$'\n'"APP${TAB}$a${TAB}${NOW[$a]%%$TAB*}${TAB}new"
+  done
+  out+=$'\n'"END"
+  if [ "$out" != "$LAST" ]; then printf '%s\n' "$out"; LAST="$out"; fi
+}
+
+done_line() {   # done_line finished | cancelled | failed REASON   (fields tab-separated; no tab or newline inside a field)
+  local out="DONE" f
+  for f in "$@"; do f="${f//[$'\t\r\n']/ }"; out+="$TAB$f"; done
+  printf '%s\n' "$out"
+}
+
+# ------------------------------------------------------------------------------------------------ the end of the exit
+force_kill() {   # SIGKILL every process that still owns a window. Only ever after you pressed Force quit.
+  local a p seen=" "
+  for a in "${NOWORDER[@]}"; do
+    p="${NOW[$a]#*$TAB}"
+    case "$p" in ''|*[!0-9]*) continue ;; esac
+    [ "$p" -gt 1 ] || continue
+    case "$seen" in *" $p "*) continue ;; esac
+    seen+="$p "
+    kill -KILL "$p" 2>/dev/null
+  done
+}
+
+final_action() {   # returns 0 when the final command has been started
+  local vt arg out
+  case "$KIND" in
+    logout)
+      arg="$(exit_arg)"
+      vt="$(setting exitVt 0)"; case "$vt" in ''|*[!0-9]*) vt=0 ;; esac
+      if [ "$vt" -gt 0 ] && have chvt && have sudo && sudo -n -l "$(command -v chvt)" >/dev/null 2>&1; then
+        # NVIDIA + SDDM: after Hyprland has gone, switch console so the login screen is not left black. Detached, because
+        # this script ends with the session. `sudo -n` never asks for a password.
+        setsid sh -c 'hyprctl dispatch "$1"; sleep 2; exec sudo -n chvt "$2"' sh "$arg" "$vt" >/dev/null 2>&1 </dev/null &
+        return 0
+      fi
+      if ! hc dispatch "$arg" >/dev/null 2>&1; then
+        # Hyprland may drop the connection as it exits; only a Hyprland that still answers means the exit really failed
+        sleep 1
+        if hc version >/dev/null 2>&1; then FAILWHY="Hyprland did not accept the exit command"; return 1; fi
+      fi
+      ;;
+    reboot|poweroff)
+      if have timeout; then out="$(timeout 30 systemctl "$KIND" 2>&1)"; else out="$(systemctl "$KIND" 2>&1)"; fi \
+        || { FAILWHY="${out%%$'\n'*}"; return 1; }
+      ;;
+  esac
+  return 0
+}
+
+# ------------------------------------------------------------------------------------------------ pretend apps (test)
+# the same steps as a real exit, driven by a clock: Terminal at 1 s, Files at 2.2 s, Firefox at 3.8 s, Editor lingers
+# ("waiting for you") until 9 s, then all gone
+SIM_CLASSES=(kitty thunar firefox code)
+SIM_GONE_AT=(4 9 15 36)
+sim_observe() {   # sim_observe STEP
+  NOW=(); NOWORDER=()
+  local i
+  for i in "${!SIM_CLASSES[@]}"; do
+    if [ "$1" -lt "${SIM_GONE_AT[$i]}" ]; then NOW["0xsim$i"]="${SIM_CLASSES[$i]}${TAB}0"; NOWORDER+=("0xsim$i"); fi
+  done
+}
+
+# ------------------------------------------------------------------------------------------------ run
+FAILWHY=""
+run() {
+  KIND="$1"
+  case "$KIND" in logout|reboot|poweroff|test) ;; *) echo "kurenai-exit: unknown action '$KIND'" >&2; exit 2 ;; esac
+  if ! acquire; then done_line failed "an exit is already running"; exit 3; fi
+  trap 'rm -rf "$LOCK"' EXIT
+  trap 'exit 130' INT TERM HUP
+  rm -f "$CTL"
+
+  if [ "$KIND" != test ]; then
+    [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || { done_line failed "not inside a Hyprland session"; exit 1; }
+    have hyprctl || { done_line failed "hyprctl is not installed"; exit 1; }
+    observe || { done_line failed "hyprctl did not answer"; exit 1; }
+  else
+    sim_observe 0
+  fi
+
+  local a c
+  for a in "${NOWORDER[@]}"; do
+    c="${NOW[$a]%%$TAB*}"
+    INIT+=("$a"); INITCLS+=("$c"); ISINIT[$a]=1
+  done
+  TOTAL=${#INIT[@]}
+
+  # the first record goes out BEFORE anything is closed, so the screen is up while the apps are asked
+  emit closing
+  if [ "$KIND" != test ]; then for a in "${INIT[@]}"; do close_win "$a"; done; fi
+
+  local step=0 fails=0 ctl phase open news forced=0 forced_at=0 fin_at=-1 k
+  while :; do
+    ctl=""
+    if [ -f "$CTL" ]; then ctl="$(head -n 1 "$CTL" 2>/dev/null)"; rm -f "$CTL"; fi
+    case "$ctl" in
+      cancel) emit cancelled; done_line cancelled; exit 0 ;;
+      force)
+        if [ "$forced" = 0 ]; then
+          [ "$KIND" = test ] || force_kill
+          forced=1; forced_at=$step
+        fi
+        ;;
+    esac
+
+    if [ "$KIND" = test ]; then sim_observe "$step"
+    elif observe; then fails=0
+    else
+      fails=$((fails + 1))
+      # not knowing is not the same as "all closed": never go on without an answer
+      if [ "$fails" -ge "$MAXFAIL" ]; then done_line failed "hyprctl stopped answering; nothing was powered off"; exit 1; fi
+      step=$((step + 1)); sleep "$TICK"; continue
+    fi
+
+    # how many of the starting apps are still there, and which new windows have stayed
+    open=0
+    for a in "${INIT[@]}"; do [ -n "${NOW[$a]+x}" ] && open=$((open + 1)); done
+    GONE=$((TOTAL - open))
+    news=0
+    for k in "${!SEEN[@]}"; do [ -n "${NOW[$k]+x}" ] || unset "SEEN[$k]"; done
+    for a in "${NOWORDER[@]}"; do
+      [ -n "${ISINIT[$a]+x}" ] && continue
+      SEEN[$a]=$(( ${SEEN[$a]:-0} + 1 ))
+      [ "${SEEN[$a]}" -ge "$NEWSEEN" ] && news=$((news + 1))
+    done
+
+    if [ "$open" -eq 0 ] && [ "$news" -eq 0 ]; then
+      # all closed: a short pause for the screen to finish, then the end. A window that shows up meanwhile takes us back.
+      [ "$fin_at" -ge 0 ] || fin_at=$step
+      emit finishing
+      [ $((step - fin_at)) -ge "$FINISH" ] && break
+    else
+      fin_at=-1
+      if [ "$forced" = 1 ] && [ $((step - forced_at)) -ge "$SETTLE" ]; then break; fi   # you chose Force quit: carry on
+      if [ "$news" -gt 0 ] || [ "$step" -ge "$GRACE" ]; then phase=waiting; else phase=closing; fi
+      emit "$phase"
+      # ask the stragglers again (never the windows that appeared after the start: those are for you to answer)
+      if [ "$KIND" != test ] && [ "$step" -gt 0 ] && [ $((step % REASK)) = 0 ]; then
+        for a in "${INIT[@]}"; do [ -n "${NOW[$a]+x}" ] && close_win "$a"; done
+      fi
+    fi
+    step=$((step + 1)); sleep "$TICK"
+  done
+
+  # ---- the end
+  emit finishing
+  if [ "$KIND" = test ]; then done_line finished; exit 0; fi
+  # a last chance to cancel in the final instant
+  if [ -f "$CTL" ] && [ "$(head -n 1 "$CTL" 2>/dev/null)" = cancel ]; then rm -f "$CTL"; emit cancelled; done_line cancelled; exit 0; fi
+  if final_action; then done_line finished; exit 0; fi
+  done_line failed "${FAILWHY:-the final command failed}"
+  exit 1
+}
+
+case "${1:-}" in
+  run)    [ -n "${2:-}" ] || { echo "usage: kurenai-exit run logout|reboot|poweroff|test" >&2; exit 2; }; run "$2" ;;
+  cancel) send cancel ;;
+  force)  send force ;;
+  status) if running_pid >/dev/null; then echo running; else echo idle; fi ;;
+  *)      sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] && exit 0; exit 2 ;;
+esac

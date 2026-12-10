@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# kurenai-session: end your session the careful way.
+#
+#   kurenai-session logout      close your apps one by one, then leave Hyprland
+#   kurenai-session reboot      the same, then restart the computer
+#   kurenai-session poweroff    the same, then turn the computer off
+#   kurenai-session test        show the exit screen with pretend apps: nothing is closed, nothing is left
+#   kurenai-session test hyprshutdown   the same with the fallback screen (hyprshutdown's)
+#   kurenai-session status      what it would use right now
+#
+# The careful part: every window is asked to close and WAITED for, so a document is not lost to a shutdown that kills it.
+# Three ways to do that, tried in this order:
+#   1. the KURENAI exit screen (the shell draws it, `kurenai-exit` does the closing): ink wash, seal, one line, Cancel;
+#   2. `hyprshutdown` (hyprwm/hyprshutdown), if the shell is not running or "Exit screen" is set to hyprshutdown;
+#   3. nothing careful: log out = Hyprland's own exit, reboot / power off = plain `systemctl`, as before any of this existed
+#      (also when "Close apps first on exit" is switched off in Settings).
+# Never sudo (see exitVt below for the one opt-in exception, which only checks and never asks).
+#
+# Settings (kurenai-conf set KEY VALUE, or the Settings window):
+#   gracefulExit   true (default) / false      close apps first at all
+#   exitScreen     kurenai (default) / hyprshutdown   which screen to try first
+#   exitVt         0 (default) / a VT number   NVIDIA + SDDM only: after Hyprland exits, switch to that console so the login screen
+#                                              is not left black. It needs `sudo -n chvt` to work without a password; this
+#                                              checks that and skips the switch if it does not. See docs/EXIT.md.
+#
+# The colours of the hyprshutdown fallback come from ~/.config/hypr/hyprtoolkit.conf: `kurenai-ctl theme extra hyprtoolkit on`.
+set -u
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/kurenai/settings.json"
+
+# one value out of settings.json (no jq needed: the file is flat key/value JSON that kurenai-conf writes)
+setting() {   # setting KEY DEFAULT
+  local v
+  v="$(grep -o "\"$1\"[[:space:]]*:[[:space:]]*[^,}[:space:]]*" "$CONF" 2>/dev/null | head -n 1 | sed 's/^[^:]*:[[:space:]]*//; s/"//g')"
+  [ -n "$v" ] && printf '%s' "$v" || printf '%s' "$2"
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+say()  { printf 'kurenai-session: %s\n' "$*" >&2; }
+
+# Can anything careful be used right now? WHY says what is missing.
+WHY=""; SHELLWHY=""; SHELLSTATE=""
+graceful_master() {
+  if [ "$(setting gracefulExit true)" = false ]; then WHY="switched off (gracefulExit = false)"; return 1; fi
+  if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then WHY="not inside a Hyprland session"; return 1; fi
+  return 0
+}
+
+qs_call() {   # qs_call TARGET FUNCTION [ARG]: talk to the running KURENAI shell (prints what the function returns)
+  if have timeout; then timeout 4 qs -c kurenai ipc call "$@" 2>/dev/null; else qs -c kurenai ipc call "$@" 2>/dev/null; fi
+}
+
+# The shell's own exit screen: needs the shell running (a version that has it), and the helper that does the closing.
+shell_screen_ok() {
+  if [ "$(setting exitScreen kurenai)" = hyprshutdown ]; then SHELLWHY="Exit screen is set to hyprshutdown"; return 1; fi
+  if ! have qs; then SHELLWHY="qs (Quickshell) was not found"; return 1; fi
+  if [ ! -x "$HOME/.local/bin/kurenai-exit" ]; then SHELLWHY="~/.local/bin/kurenai-exit is not installed (run the installer with --upgrade)"; return 1; fi
+  SHELLSTATE="$(qs_call exit status)"
+  case "$SHELLSTATE" in ready|busy) return 0 ;; esac
+  SHELLWHY="the KURENAI shell is not running, or is older than this exit screen (kurenai-ctl restart)"
+  return 1
+}
+
+# hyprshutdown, the fallback screen
+hypr_ok() {
+  if ! have hyprshutdown; then WHY="hyprshutdown is not installed"; return 1; fi
+  # `-h` prints the help and leaves: it proves the program starts (libraries found, arguments understood) before the computer
+  # is committed to depending on it
+  if ! hyprshutdown -h >/dev/null 2>&1; then WHY="hyprshutdown does not start (try: hyprshutdown -h)"; return 1; fi
+  return 0
+}
+
+hypr_exit() {   # the plain way out of Hyprland (the config is Lua from 0.55 on)
+  if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]; then hyprctl dispatch 'hl.dsp.exit()'
+  else hyprctl dispatch exit; fi
+}
+
+plain() {   # what each action did before hyprshutdown was involved
+  case "$1" in
+    logout)   hypr_exit ;;
+    reboot)   systemctl reboot ;;
+    poweroff) systemctl poweroff ;;
+  esac
+}
+
+# hyprshutdown logs every step at debug level to the terminal that started it. Keep that for a file you can read when something
+# goes wrong, not on your screen. (If the folder cannot be made, the log is simply dropped.)
+LOGDIR="${XDG_DATA_HOME:-$HOME/.local/share}/kurenai"
+LOG="$LOGDIR/exit.log"
+logfile() {
+  if mkdir -p "$LOGDIR" 2>/dev/null && : >>"$LOG" 2>/dev/null; then
+    # keep it small: the last 200 lines are plenty
+    if [ "$(wc -l <"$LOG" 2>/dev/null || echo 0)" -gt 400 ]; then tail -n 200 "$LOG" >"$LOG.tmp" 2>/dev/null && mv -f "$LOG.tmp" "$LOG"; fi
+    printf '%s' "$LOG"
+  else printf '%s' /dev/null; fi
+}
+
+label() {
+  case "$1" in
+    logout)   printf '%s' 'Logging out…' ;;
+    reboot)   printf '%s' 'Restarting…' ;;
+    poweroff) printf '%s' 'Shutting down…' ;;
+  esac
+}
+
+kind="${1:-}"
+case "$kind" in
+  logout|reboot|poweroff)
+    # a second click while an exit screen is already up must not stack another one
+    if have pgrep && pgrep -x hyprshutdown >/dev/null 2>&1; then exit 0; fi
+    if graceful_master; then
+      # 1. the KURENAI exit screen
+      if shell_screen_ok; then
+        [ "$SHELLSTATE" = busy ] && exit 0
+        res="$(qs_call exit start "$kind")"
+        case "$res" in ok|busy) exit 0 ;; esac
+        say "the shell did not take the exit (answered '${res:-nothing}'): trying hyprshutdown"
+      fi
+      # 2. hyprshutdown
+      if hypr_ok; then
+        args=(-t "$(label "$kind")")
+        case "$kind" in
+          reboot)   args+=(-p "systemctl reboot") ;;
+          poweroff) args+=(-p "systemctl poweroff") ;;
+        esac
+        vt="$(setting exitVt 0)"
+        case "$vt" in ''|*[!0-9]*) vt=0 ;; esac
+        if [ "$vt" -gt 0 ]; then
+          if have chvt && have sudo && sudo -n -l "$(command -v chvt)" >/dev/null 2>&1; then args+=(--vt "$vt")
+          else say "exitVt = $vt is set, but 'sudo -n chvt' needs a password here: no console switch (docs/EXIT.md)"; fi
+        fi
+        # hyprshutdown leaves the foreground at once; if it cannot even be started, do it the plain way rather than nothing
+        out="$(logfile)"; { printf '\n== %s %s ==\n' "$(date '+%F %T')" "$kind"; } >>"$out" 2>/dev/null
+        hyprshutdown "${args[@]}" >>"$out" 2>&1 && exit 0
+        say "hyprshutdown did not start: doing it the plain way"
+      else
+        say "plain $kind (${SHELLWHY:+$SHELLWHY; }$WHY)"
+      fi
+    else
+      [ -n "$WHY" ] && say "plain $kind ($WHY)"
+    fi
+    # 3. the plain way
+    plain "$kind"
+    ;;
+  test)
+    graceful_master || { say "cannot show the exit screen: $WHY"; exit 1; }
+    if [ "${2:-}" != hyprshutdown ] && shell_screen_ok; then
+      res="$(qs_call exit start test)"
+      case "$res" in
+        ok) exit 0 ;;
+        busy) say "an exit screen is already showing"; exit 0 ;;
+      esac
+      say "the shell did not take the preview (answered '${res:-nothing}'): trying hyprshutdown"
+    fi
+    hypr_ok || { say "cannot show the exit screen: ${SHELLWHY:+$SHELLWHY; }$WHY"; exit 1; }
+    out="$(logfile)"; { printf '\n== %s test ==\n' "$(date '+%F %T')"; } >>"$out" 2>/dev/null
+    hyprshutdown --dry-run -t "Exit screen test: nothing is being closed" >>"$out" 2>&1
+    ;;
+  status)
+    if ! graceful_master; then
+      echo "careful exit: OFF  ($WHY): log out = Hyprland exit, reboot / power off = systemctl"
+    elif shell_screen_ok; then
+      echo "careful exit: ON   (screen: KURENAI exit screen, drawn by the shell; fallback: $(have hyprshutdown && echo hyprshutdown || echo none))"
+    elif hypr_ok; then
+      echo "careful exit: ON   (screen: hyprshutdown: $(command -v hyprshutdown); $(hyprshutdown -h 2>&1 | head -n 1))"
+      echo "  the KURENAI exit screen is not used because: $SHELLWHY"
+    else
+      echo "careful exit: OFF  ($SHELLWHY; $WHY): log out = Hyprland exit, reboot / power off = systemctl"
+    fi
+    echo "console switch after exit (exitVt): $(setting exitVt 0)"
+    echo "hyprshutdown's log (not shown on screen): $LOG"
+    if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprtoolkit.conf" ] && grep -q 'KURENAI colours' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprtoolkit.conf" 2>/dev/null; then
+      echo "exit screen colours: KURENAI"
+    else echo "exit screen colours: Hyprland's defaults   (only matters for the hyprshutdown fallback; kurenai-ctl theme extra hyprtoolkit on)"; fi
+    ;;
+  *)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    [ -z "$kind" ] || [ "$kind" = -h ] || [ "$kind" = --help ] && exit 0
+    exit 2
+    ;;
+esac

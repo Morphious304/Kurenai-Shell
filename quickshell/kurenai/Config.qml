@@ -123,6 +123,9 @@ Singleton {
     readonly property var lockTools: _l("lockTools", ["hyprlock", "swaylock", "gtklock", "waylock"])   // fallback only
     // With the KURENAI lock screen running (kurenai-lock), "Lock" uses it, and "Suspend" locks first.
     readonly property bool lockBeforeSuspend: _b("lockBeforeSuspend", true)
+    // read by `kurenai-session` itself (it also runs from a keybind or a terminal), listed here so this file names every setting
+    readonly property bool gracefulExit: _b("gracefulExit", true)
+    readonly property string exitScreen: _s("exitScreen", "kurenai")      // kurenai | hyprshutdown (also read by kurenai-session)
 
     // ---- keyboard shortcuts page (ShortcutsPanel / Keybinds) ----------------------------
     // The Hyprland Lua config to read. Empty = $XDG_CONFIG_HOME/hypr/hyprland.lua (usually ~/.config/hypr/hyprland.lua).

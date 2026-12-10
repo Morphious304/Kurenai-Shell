@@ -179,6 +179,7 @@ Singleton {
     property string lockTool: ""          // first installed of Config.lockTools; "" = no Lock entry
     property bool lockDaemon: false       // the KURENAI lock screen process (qs -c kurenai-lock) is running
     property string shutdownTool: ""      // hyprshutdown (graceful logout) if installed
+    property string sessionTool: ""       // kurenai-session: log out / restart / shut down, closing apps first when hyprshutdown is there
 
     function openTool(cmd) { if (cmd !== "") Quickshell.execDetached([cmd]); }
 
@@ -196,7 +197,9 @@ Singleton {
                   "echo \"network=$(f " + Config.networkTools.join(" ") + ")\"; " +
                   "echo \"bluetooth=$(f " + Config.bluetoothTools.join(" ") + ")\"; " +
                   "echo \"lock=$(f " + Config.lockTools.join(" ") + ")\"; " +
-                  "echo \"shutdown=$(f hyprshutdown)\""]
+                  "echo \"shutdown=$(f hyprshutdown)\"; " +
+                  // ~/.local/bin is not always on this shell's PATH (same trick as openSettings)
+                  "echo \"session=$([ -x \"$HOME/.local/bin/kurenai-session\" ] && echo \"$HOME/.local/bin/kurenai-session\" || f kurenai-session)\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n");
@@ -207,6 +210,7 @@ Singleton {
                     else if (kv[0] === "bluetooth") root.bluetoothTool = kv[1] || "";
                     else if (kv[0] === "lock") root.lockTool = kv[1] || "";
                     else if (kv[0] === "shutdown") root.shutdownTool = kv[1] || "";
+                    else if (kv[0] === "session") root.sessionTool = kv[1] || "";
                 }
             }
         }

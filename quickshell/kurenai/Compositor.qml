@@ -25,10 +25,11 @@ Singleton {
             Hyprland.dispatch(`workspace ${rel}`);
     }
 
-    // End the Hyprland session. Same two ways your own SUPER+M bind uses: hyprshutdown (closes apps
-    // gracefully) if installed, otherwise Hyprland's exit dispatcher.
+    // End the Hyprland session. kurenai-session does it the careful way (hyprshutdown closes the apps and waits, with an exit
+    // screen) and falls back to Hyprland's exit by itself; without that helper: hyprshutdown directly, else Hyprland's exit.
     function logout() {
-        if (System.shutdownTool !== "") Quickshell.execDetached([System.shutdownTool]);
+        if (System.sessionTool !== "") Quickshell.execDetached([System.sessionTool, "logout"]);
+        else if (System.shutdownTool !== "") Quickshell.execDetached([System.shutdownTool]);
         else Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.exit()" : "exit");
     }
 

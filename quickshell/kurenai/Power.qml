@@ -39,8 +39,10 @@ Singleton {
                 Quickshell.execDetached(["systemctl", "suspend"]);
             break;
         case "logout":   Compositor.logout(); break;
-        case "reboot":   Quickshell.execDetached(["systemctl", "reboot"]); break;
-        case "poweroff": Quickshell.execDetached(["systemctl", "poweroff"]); break;
+        // kurenai-session closes the apps first (hyprshutdown, with its exit screen) and then restarts / powers off; it falls
+        // back to the plain systemctl by itself. Without the helper installed: the plain command, as before.
+        case "reboot":   Quickshell.execDetached(System.sessionTool !== "" ? [System.sessionTool, "reboot"] : ["systemctl", "reboot"]); break;
+        case "poweroff": Quickshell.execDetached(System.sessionTool !== "" ? [System.sessionTool, "poweroff"] : ["systemctl", "poweroff"]); break;
         }
     }
 }

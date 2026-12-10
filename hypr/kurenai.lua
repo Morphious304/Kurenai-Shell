@@ -5,8 +5,16 @@
 -- Loaded as the LAST thing in hyprland.lua so these values win over earlier ones.
 -- Each section is wrapped so one bad key cannot stop the rest of your config.
 
-local ENABLE_BLUR  = false  -- optional, costs GPU (hybrid Intel/NVIDIA laptop: leave off first)
-local FLOAT_ACCENT = true   -- floating windows get a teal frame so tiled vs floating reads at a glance
+-- The look, in one line: ink and seal. A quiet charcoal desktop; the window you are in wears a vermilion frame (the seal),
+-- the others step back (a faint dim, not see-through). Motion is short and settles without a wobble, like a brush lifting.
+--
+-- Knobs (edit the value, then `hyprctl reload`; `hyprctl configerrors` should print nothing):
+local ENABLE_BLUR    = false  -- optional, costs GPU (hybrid Intel/NVIDIA laptop: leave off first)
+local FLOAT_ACCENT   = true   -- floating windows get a teal frame so tiled vs floating reads at a glance
+local DIM_INACTIVE   = true   -- other windows dim a little (8%) instead of turning translucent: text stays crisp, and it is cheaper
+local ROUNDING_POWER = 2.0    -- 2 = round corners, the same as the shell's panels. 3 to 4 = squircle (softer), but then the
+                              -- panels and the windows have slightly different corners
+local LANTERN        = false  -- optional: a faint vermilion glow just inside the focused window (Hyprland 0.57 decoration:glow)
 
 local function try(name, fn)
   local ok, err = pcall(fn)
@@ -54,7 +62,9 @@ try("qt platform theme", function()
   if v == "qt6ct" or v == "qt5ct" then hl.env("QT_QPA_PLATFORMTHEME", v) end
 end)
 
--- 1. Borders, gaps, rounding, shadow, opacity ---------------------------------
+-- 1. Borders, gaps, rounding, shadow, dimming ---------------------------------
+-- Sizes sit on the shell's 4 px grid (Theme.qml: s1 = 4, s2 = 8) and the corner radius is its rMd (10), so a window and a panel
+-- beside it read as one family.
 try("appearance", function()
   hl.config({
     general = {
@@ -69,20 +79,47 @@ try("appearance", function()
     },
     decoration = {
       rounding         = 10,
-      rounding_power   = 2,
+      rounding_power   = ROUNDING_POWER,
       active_opacity   = 1.0,
-      inactive_opacity = 0.96,
+      -- other windows: a faint dim (see DIM_INACTIVE), not see-through. A translucent window also has to be blended with
+      -- what is behind it on every frame; a dimmed one does not.
+      inactive_opacity = DIM_INACTIVE and 1.0 or 0.96,
+      dim_inactive     = DIM_INACTIVE,
+      dim_strength     = 0.08,
+      -- a soft, slightly lowered shadow in warm ink (not pure black) so the window sits on the desktop like paper on a table;
+      -- the window you are not in casts a lighter one
       shadow = {
         enabled        = true,
         range          = 16,
         render_power   = 3,
-        color          = 0x66000000,  -- 0xAARRGGBB
+        offset         = { 0, 4 },
+        color          = 0x70120503,  -- 0xAARRGGBB
         color_inactive = 0x33000000,
       },
       blur = { enabled = ENABLE_BLUR },
     },
   })
 end)
+
+-- 1b. Optional "lantern": a faint vermilion glow just inside the focused window ----
+-- decoration:glow exists in Hyprland 0.57 (it is not in older versions: you would see a line in `hyprctl configerrors`).
+-- The colour is the shell's vermilion at about 19% strength, so it follows the wallpaper accent; other windows get none.
+if LANTERN then
+  try("lantern", function()
+    local function with_alpha(col, aa) return (col:gsub("%x%x%)$", aa .. ")")) end
+    hl.config({
+      decoration = {
+        glow = {
+          enabled        = true,
+          range          = 12,
+          render_power   = 3,
+          color          = with_alpha(c.vermilion, "30"),
+          color_inactive = "rgba(00000000)",
+        },
+      },
+    })
+  end)
+end
 
 -- 2. Empty-desktop colour (no flash of the default background) ------------------
 try("misc", function()
@@ -94,9 +131,7 @@ try("misc", function()
   })
 end)
 
--- 3. Motion: short, ease-out, state changes only --------------------------------
--- Speed unit is deciseconds: 2.2 = ~220 ms, 1.6 = ~160 ms.
--- (hl.curve / hl.animation shapes match the Hyprland 0.55+ Lua examples; check `hyprctl configerrors`.)
+-- 3. Motion: short, arriving things ease out, leaving things ease in -----------------
 -- Reduce motion (Settings, or `kurenai-conf set reduceMotion true`): read straight from the settings file; a missing or
 -- unreadable file means normal animations. The shell's own fades follow the same switch.
 local REDUCE_MOTION = false
@@ -110,21 +145,66 @@ pcall(function()
   if t:match('"reduceMotion"%s*:%s*true') then REDUCE_MOTION = true end
 end)
 
+--
+-- Three rules of this set:
+--   * things ARRIVING ease out (fast start, long soft landing); things LEAVING ease in and are quicker than they came;
+--   * windows that arrive or re-tile ride a spring that settles without a visible bounce;
+--   * a state change (focus, dim, frame colour) is a short fade, never a movement.
+-- Speed is in deciseconds for a bezier (2.2 = about 220 ms). A spring ignores `speed` (its own physics decide when it stops:
+-- kurenaiSettle in about a quarter of a second, kurenaiGlide in about a third).
+--
+-- Why not Hyprland's stock "easy" spring from the default config? Older copies of it use mass = 3 with damping about 24: that is
+-- an under-damped spring (it overshoots about 20% and takes close to a second to stop), which is what makes windows feel floaty.
+-- The two springs here use mass = 1 and overshoot by under 1%.
+--
+-- hl.config / hl.curve / hl.animation report a mistake to `hyprctl configerrors` and carry on; they do not stop the file.
 try("animations", function()
   if REDUCE_MOTION then
     hl.config({ animations = { enabled = false } })
     return
   end
-  hl.curve("kurenaiOut",  { type = "bezier", points = { {0.16, 1.0},  {0.30, 1.0} } })
-  hl.curve("kurenaiSoft", { type = "bezier", points = { {0.25, 0.10}, {0.25, 1.0} } })
+  hl.config({ animations = { enabled = true } })   -- explicit, so a reload after switching Reduce motion off turns them back on
 
-  hl.animation({ leaf = "global",     enabled = true, speed = 2.2, bezier = "kurenaiOut" })
-  hl.animation({ leaf = "windows",    enabled = true, speed = 2.2, bezier = "kurenaiOut",  style = "popin 94%" })
-  hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.6, bezier = "kurenaiSoft", style = "popin 94%" })
-  hl.animation({ leaf = "fade",       enabled = true, speed = 1.6, bezier = "kurenaiSoft" })
-  hl.animation({ leaf = "border",     enabled = true, speed = 2.2, bezier = "kurenaiSoft" })
-  hl.animation({ leaf = "layers",     enabled = true, speed = 1.6, bezier = "kurenaiOut",  style = "fade" })
-  hl.animation({ leaf = "workspaces", enabled = true, speed = 2.2, bezier = "kurenaiOut",  style = "slidefade 12%" })
+  -- curves
+  hl.curve("kurenaiOut",  { type = "bezier", points = { {0.16, 1.0},  {0.30, 1.0} } })   -- arriving
+  hl.curve("kurenaiSoft", { type = "bezier", points = { {0.25, 0.10}, {0.25, 1.0} } })   -- a state changing
+  hl.curve("kurenaiIn",   { type = "bezier", points = { {0.32, 0.0},  {0.67, 0.0} } })   -- leaving
+
+  -- Springs. Hyprland 0.57 reads `damping`; older 0.55 / 0.56 only know the old spelling `dampening`. Both are given, the one
+  -- a version does not use is ignored.
+  hl.curve("kurenaiSettle", { type = "spring", mass = 1, stiffness = 320, damping = 30, dampening = 30 })  -- a window arriving
+  hl.curve("kurenaiGlide",  { type = "spring", mass = 1, stiffness = 360, damping = 38, dampening = 38 })  -- re-tiling, resizing
+
+  -- anything not listed below inherits from `global`
+  hl.animation({ leaf = "global",        enabled = true, speed = 2.2, bezier = "kurenaiOut" })
+
+  -- windows: arrive with a small grow-in, leave a little faster, glide when the layout changes
+  hl.animation({ leaf = "windowsIn",     enabled = true, speed = 2.2, spring = "kurenaiSettle", style = "popin 92%" })
+  hl.animation({ leaf = "windowsOut",    enabled = true, speed = 1.5, bezier = "kurenaiIn",     style = "popin 96%" })
+  hl.animation({ leaf = "windowsMove",   enabled = true, speed = 2.2, spring = "kurenaiGlide" })
+
+  -- opacity: focus changing, dimming, shadow and glow follow it
+  hl.animation({ leaf = "fade",          enabled = true, speed = 1.8, bezier = "kurenaiSoft" })
+  hl.animation({ leaf = "fadeIn",        enabled = true, speed = 1.8, bezier = "kurenaiOut" })
+  hl.animation({ leaf = "fadeOut",       enabled = true, speed = 1.3, bezier = "kurenaiIn" })
+  hl.animation({ leaf = "fadeSwitch",    enabled = true, speed = 1.6, bezier = "kurenaiSoft" })
+  hl.animation({ leaf = "fadeShadow",    enabled = true, speed = 1.6, bezier = "kurenaiSoft" })
+  hl.animation({ leaf = "fadeGlow",      enabled = true, speed = 1.6, bezier = "kurenaiSoft" })
+  hl.animation({ leaf = "fadeDim",       enabled = true, speed = 2.0, bezier = "kurenaiSoft" })
+  hl.animation({ leaf = "fadePopups",    enabled = true, speed = 1.2, bezier = "kurenaiOut" })
+
+  -- the frame changing colour when focus moves
+  hl.animation({ leaf = "border",        enabled = true, speed = 1.8, bezier = "kurenaiSoft" })
+
+  -- the shell's own surfaces (bar, panels, notifications) and menus
+  hl.animation({ leaf = "layersIn",      enabled = true, speed = 1.8, bezier = "kurenaiOut",    style = "fade" })
+  hl.animation({ leaf = "layersOut",     enabled = true, speed = 1.3, bezier = "kurenaiIn",     style = "fade" })
+
+  -- workspaces slide a little and fade, so the eye follows the move without a whole-screen swipe
+  hl.animation({ leaf = "workspaces",    enabled = true, speed = 2.4, bezier = "kurenaiOut",    style = "slidefade 10%" })
+  hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.4, bezier = "kurenaiOut", style = "slidefadevert 12%" })
+
+  hl.animation({ leaf = "zoomFactor",    enabled = true, speed = 3.0, bezier = "kurenaiOut" })
 end)
 
 -- 4. Floating windows: teal frame ------------------------------------------------

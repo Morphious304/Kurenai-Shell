@@ -21,6 +21,7 @@ Page {
         { k: "pacsea",   name: "Pacsea",   what: "Package manager TUI colours (your theme.conf is saved and restored)." },
         { k: "lazygit",  name: "lazygit",  what: "Git TUI colours (a gui.theme block in config.yml)." },
         { k: "firefox",  name: "Firefox",  what: "Browser look (CSS layer). Extra options appear below once attached." },
+        { k: "hyprtoolkit", name: "Exit screen (hyprshutdown)", what: "Colours for the fallback exit screen of hyprshutdown, used when the shell's own exit screen is not available (needs hyprshutdown)." },
         { k: "cursor",   name: "Cursor",   what: "The Sumi cursor, rebuilt in the theme colours (needs rsvg-convert + xcursorgen and/or hyprcursor-util). The Hooks page switches it on for the session." }
     ]
     function isOn(k) { return attached.indexOf(k) >= 0; }

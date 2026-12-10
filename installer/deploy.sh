@@ -97,6 +97,8 @@ install -m 0755 "$SRC/bin/kurenai-settings" "$BIN/kurenai-settings"  # opens the
 install -m 0755 "$SRC/bin/kurenai-lock-supervisor" "$BIN/kurenai-lock-supervisor"
 install -m 0755 "$SRC/bin/kurenai-glass-start" "$BIN/kurenai-glass-start"
 install -m 0755 "$SRC/bin/kurenai-clip" "$BIN/kurenai-clip"          # clipboard-history engine
+install -m 0755 "$SRC/bin/kurenai-session" "$BIN/kurenai-session"      # log out / restart / shut down, closing apps first (the KURENAI exit screen, or hyprshutdown)
+install -m 0755 "$SRC/bin/kurenai-exit" "$BIN/kurenai-exit"            # the engine behind the KURENAI exit screen (asks windows to close, waits, then leaves)
 install -m 0755 "$SRC/bin/kurenai-sysmon" "$BIN/kurenai-sysmon"      # read-only snapshot for the system monitor
 install -m 0755 "$SRC/bin/kurenai-icons" "$BIN/kurenai-icons"          # finds icon files in every installed theme (launcher icons Qt cannot find)
 install -m 0755 "$SRC/bin/kurenai-cursor-build" "$BIN/kurenai-cursor-build"   # builds the cursor theme (Xcursor + hyprcursor) from SVGs
@@ -133,7 +135,7 @@ cp -r "$SRC/matugen" "$STATE/matugen"
 cp "$SRC/rofi/kurenai.rasi" "$STATE/matugen/kurenai.default.rasi"
 [ -f "$STATE/palette.json" ] || printf '{\n  "enabled": false\n}\n' > "$STATE/palette.json"
 [ -f "$CFG/hypr/kurenai-colors.lua" ] || cp "$SRC/hypr/kurenai-colors.lua" "$CFG/hypr/kurenai-colors.lua"
-# app colours (kitty, gtk, qt, btop, yazi, zathura, nvim, spicetify, pacsea, lazygit, firefox): our templates; your attach state and saved settings stay
+# app colours (kitty, gtk, qt, btop, yazi, zathura, nvim, spicetify, pacsea, lazygit, firefox, cursor, hyprtoolkit): our templates; your attach state and saved settings stay
 mkdir -p "$STATE/extras"
 for d in "$SRC"/extras/*/; do n="$(basename "$d")"; rm -rf "$STATE/extras/$n"; cp -r "$d" "$STATE/extras/$n"; done
 cp "$SRC"/extras/*.awk "$STATE/extras/"
