@@ -175,6 +175,7 @@ review_text() {
   if feat_on live; then echo "   * Live window pictures: ON"; else echo "   * Live window pictures: off (still pictures)"; fi
   if feat_on wallcolors; then echo "   * Wallpaper colours: ON  (needs matugen; kurenai-ctl theme on)"; else echo "   * Wallpaper colours: off (the built-in vermilion palette)"; fi
   if feat_on cursor; then echo "   * Sumi cursor: ON  (one marked line in hyprland.lua)"; else echo "   * Sumi cursor: off"; fi
+  if feat_on fastfetch; then echo "   * fastfetch look: ON  (your own config.jsonc is saved first; undo: kurenai-fastfetch uninstall)"; else echo "   * fastfetch look: off"; fi
   if feat_on glass; then echo "   * Glass: asked about at the very end, on its own, because it is experimental"; else echo "   * Glass: off"; fi
   lst="$(extras_on | tr '\n' ' ')"
   if [ -n "${lst// /}" ]; then
@@ -413,6 +414,10 @@ enable_look() {
   if feat_on cursor; then
     if [ -e "$CFG/hypr/hyprland.lua" ]; then ctl enable-cursor >/dev/null 2>&1 && okm "Sumi cursor on" || warn "cursor could not be switched on: run kurenai-ctl enable-cursor to see why"
     else warn "no hyprland.lua yet: cursor skipped"; note_later "Cursor: kurenai-ctl enable-cursor"; fi
+  fi
+  if feat_on fastfetch; then
+    if "$BIN/kurenai-fastfetch" install --yes >/dev/null 2>&1; then okm "fastfetch look installed (kurenai-fastfetch status)"
+    else warn "fastfetch look could not be installed: run kurenai-fastfetch install to see why"; note_later "fastfetch look: kurenai-fastfetch install"; fi
   fi
   local x
   for x in $(extras_on); do

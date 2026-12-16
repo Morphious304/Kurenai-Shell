@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# kurenai-plymouth: installs the KURENAI Plymouth theme (Tech A rings, passphrase prompt as a pill), safely and reversibly.
+#
+#   kurenai-plymouth status                    read-only report (no root needed)
+#   kurenai-plymouth install [--dry-run] [--yes] [--no-rebuild] [--frames-from DIR] [--logo FILE | --no-logo]
+#   kurenai-plymouth uninstall [--yes] [--no-rebuild]
+#   kurenai-plymouth sync-colors [--from PALETTE.json] [--reset] [--dry-run] [--yes] [--no-rebuild]
+#                                              recolour the pill from your wallpaper palette (needs python3)
+#
+# `sync-colors` redraws the pill's five small images and the colour lines of the theme script from the shell's matugen
+# palette (~/.local/share/kurenai/palette.json, written by `kurenai-ctl theme-apply`). Plymouth cannot read it at boot,
+# so the colours are baked in: it needs root and an initramfs rebuild, and it skips both when nothing changed.
+#
+# What it changes (and nothing else): /usr/share/plymouth/themes/kurenai_tech/ (new folder), the Plymouth default
+# theme (/etc/plymouth/plymouthd.conf, through plymouth-set-default-theme), and the initramfs images (rebuilt with
+# mkinitcpio -P). It never edits /etc/mkinitcpio.conf, the GRUB config or the kernel command line.
+# Before the rebuild it copies your current initramfs images to /var/lib/kurenai-plymouth/, and it remembers which
+# theme you had, so `uninstall` (or any failed step) puts it back.
+#
+# The ring frames (progress-0.png .. progress-165.png) are not shipped here: they are copied from your own installed
+# tech_a theme (adi1090x/plymouth-themes, GPL-3.0), which is what you are already using.
+set -u
+ROOT="${KURENAI_PLY_ROOT:-}"                                   # only set by the tests
+THEMES="$ROOT/usr/share/plymouth/themes"; DST="$THEMES/kurenai_tech"; NAME=kurenai_tech
+CONF="$ROOT/etc/mkinitcpio.conf"; STATE="$ROOT/var/lib/kurenai-plymouth"; BOOT="$ROOT/boot"
+SETTHEME="${KURENAI_PLY_SETTHEME:-plymouth-set-default-theme}"; MKINIT="${KURENAI_PLY_MKINITCPIO:-mkinitcpio}"
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; SRC="$HERE/kurenai_tech"
+FRAMES=166; FRAMES_FROM="$THEMES/tech_a"; LOGO=""; NOLOGO=0
+
+say() { printf '%s\n' "$*"; }; ok() { printf '  ok    %s\n' "$*"; }; warn() { printf '  WARN  %s\n' "$*"; }; die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+need_root() { [ -n "$ROOT" ] || [ "$(id -u)" = 0 ] || die "this step writes to /usr, /etc and /boot, so it needs root. Run: sudo $0 $*"; }
+confirm() { [ "${YES:-0}" = 1 ] && return 0; printf '%s [y/N] ' "$1"; read -r a; [ "$a" = y ] || [ "$a" = Y ]; }
+
+current_theme() { "$SETTHEME" 2>/dev/null | head -n1; }
+hooks_line() { [ -f "$CONF" ] && grep -E '^[[:space:]]*HOOKS=' "$CONF" | tail -n1; }
+frames_ok() { # $1 = dir; true when progress-0 .. progress-165 are all there
+  local i; for ((i = 0; i < FRAMES; i++)); do [ -f "$1/progress-$i.png" ] || return 1; done; return 0
+}
+
+cmd_status() {
+  say "KURENAI Plymouth: status (read-only)"
+  command -v "$SETTHEME" >/dev/null 2>&1 && ok "plymouth-set-default-theme found; current theme: $(current_theme)" || warn "plymouth-set-default-theme not found (is the plymouth package installed?)"
+  [ -d "$SRC" ] && ok "theme files next to this script: $SRC" || warn "theme files missing at $SRC"
+  local h; h="$(hooks_line)"
+  if [ -z "$h" ]; then warn "no HOOKS= line in $CONF (cannot check)"
+  else
+    say "  HOOKS: ${h#*=}"
+    local hs=" $(printf '%s' "$h" | sed -E 's/^[^=]*=//; s/[()"]//g') "
+    case "$hs" in *" plymouth "*) ok "the plymouth hook is in HOOKS";; *) warn "no plymouth hook in HOOKS: the theme will not show until you add it (after systemd)";; esac
+    local a=${hs%% systemd *} b=${hs%% plymouth *}
+    if [ "$a" != "$hs" ] && [ "$b" != "$hs" ]; then
+      if [ ${#a} -lt ${#b} ]; then ok "plymouth comes after systemd (right for the systemd initramfs)"; else warn "plymouth comes BEFORE systemd; with the systemd hook it has to come after"; fi
+    fi
+    case "$hs" in *" sd-encrypt "*) ok "sd-encrypt present: the passphrase prompt goes through Plymouth";; *" encrypt "*) warn "classic 'encrypt' hook: the prompt is drawn by Plymouth's own askpass; untested here";; esac
+  fi
+  frames_ok "$FRAMES_FROM" && ok "tech_a ring frames found ($FRAMES) in $FRAMES_FROM" || warn "tech_a frames not found in $FRAMES_FROM (use --frames-from DIR)"
+  [ -d "$DST" ] && ok "installed: $DST" || say "  --    not installed yet"
+  [ -f "$STATE/last-sync" ] && say "  --    boot colours last synced: $(cat "$STATE/last-sync")" || { [ -d "$DST" ] && say "  --    boot colours: the built-in KURENAI colours (sync-colors has not been run)"; }
+  command -v python3 >/dev/null 2>&1 && ok "python3 found (sync-colors can run)" || say "  --    python3 not found: sync-colors needs it (sudo pacman -S python)"
+  [ -f "$STATE/previous-theme" ] && say "  --    theme to go back to on uninstall: $(cat "$STATE/previous-theme")"
+  return 0
+}
+
+backup_initramfs() { # copies the images to $STATE/initramfs-<time>/ (root filesystem, not the ESP); skips when space is tight
+  local imgs=(); local f; for f in "$BOOT"/initramfs-*.img; do [ -f "$f" ] && imgs+=("$f"); done
+  [ ${#imgs[@]} -gt 0 ] || { warn "no /boot/initramfs-*.img found to back up"; return 0; }
+  local need free; need=$(du -ck "${imgs[@]}" | tail -n1 | cut -f1); mkdir -p "$STATE"; free=$(df -Pk "$STATE" | awk 'NR==2{print $4}')
+  if [ "${free:-0}" -lt $((need * 2)) ]; then warn "not enough free space for an initramfs backup (${need} KiB needed); continuing without it"; return 0; fi
+  local d="$STATE/initramfs-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$d" && cp -p "${imgs[@]}" "$d/" && { ok "initramfs images saved to $d"; echo "$d" > "$STATE/last-initramfs-backup"; }
+}
+restore_initramfs() {
+  local d; d="$(cat "$STATE/last-initramfs-backup" 2>/dev/null)"; [ -n "$d" ] && [ -d "$d" ] || return 1
+  cp -p "$d"/initramfs-*.img "$BOOT/" && say "  restored the saved initramfs images from $d"
+}
+
+rebuild() { # $1 = no-rebuild flag
+  if [ "$1" = 1 ]; then say "  skipped the initramfs rebuild (--no-rebuild). Run this yourself when ready:  sudo mkinitcpio -P"; return 0; fi
+  say "  rebuilding the initramfs (mkinitcpio -P) ..."
+  "$MKINIT" -P || return 1
+}
+
+cmd_install() {
+  local dry=0 norebuild=0
+  while [ $# -gt 0 ]; do case "$1" in
+    --dry-run) dry=1;; --yes) YES=1;; --no-rebuild) norebuild=1;;
+    --logo) LOGO="${2:?--logo needs a PNG file}"; shift;; --no-logo) NOLOGO=1;;
+    --frames-from) FRAMES_FROM="${2:?--frames-from needs a folder}"; shift;;
+    *) die "unknown option: $1";; esac; shift; done
+  [ -d "$SRC" ] || die "theme files not found at $SRC"
+  command -v "$SETTHEME" >/dev/null 2>&1 || die "plymouth-set-default-theme not found; install the plymouth package first"
+  frames_ok "$FRAMES_FROM" || die "need the $FRAMES ring frames (progress-0.png .. progress-$((FRAMES-1)).png) in $FRAMES_FROM. Install your tech_a theme first, or pass --frames-from DIR"
+  # the logo in the middle of the rings: --logo FILE, else archlinux-logo.png from your tech_a, else none
+  [ -z "$LOGO" ] && [ $NOLOGO = 0 ] && [ -f "$FRAMES_FROM/archlinux-logo.png" ] && LOGO="$FRAMES_FROM/archlinux-logo.png"
+  [ $NOLOGO = 1 ] && LOGO=""
+  [ -z "$LOGO" ] || [ -f "$LOGO" ] || die "logo file not found: $LOGO"
+  local h hs; h="$(hooks_line)"; hs=" $(printf '%s' "$h" | sed -E 's/^[^=]*=//; s/[()"]//g') "
+  case "$hs" in *" plymouth "*) ;; *) die "the plymouth hook is not in HOOKS in $CONF. Add it after systemd (HOOKS=(base systemd plymouth autodetect ...)) and run this again; I do not edit that file";; esac
+  local prev; prev="$(current_theme)"; [ -n "$prev" ] || prev=tech_a
+  say "plan:"
+  say "  1. copy the theme to $DST, with the $FRAMES ring frames from $FRAMES_FROM"
+  [ -n "$LOGO" ] && say "     logo in the middle of the rings: $LOGO (drawn centred, shrunk to fit 200 px if larger)" || say "     no logo (none found; use --logo FILE)"
+  say "  2. make '$NAME' the Plymouth default theme (now: $prev)"
+  [ $norebuild = 1 ] && say "  3. (initramfs rebuild skipped: --no-rebuild)" || say "  3. save your initramfs images to $STATE, then rebuild them (mkinitcpio -P)"
+  [ $dry = 1 ] && { say "dry run: nothing changed."; return 0; }
+  need_root install "$@"
+  confirm "Go ahead?" || { say "cancelled, nothing changed."; return 0; }
+  mkdir -p "$STATE"
+  [ -f "$STATE/previous-theme" ] && [ "$prev" = "$NAME" ] || echo "$prev" > "$STATE/previous-theme"
+  local stage="$DST.new"; rm -rf "$stage"; mkdir -p "$stage" || die "cannot create $stage"
+  cp "$SRC"/*.png "$SRC"/*.script "$SRC"/*.plymouth "$stage/" || { rm -rf "$stage"; die "copying the theme files failed"; }
+  local i; for ((i = 0; i < FRAMES; i++)); do cp "$FRAMES_FROM/progress-$i.png" "$stage/" || { rm -rf "$stage"; die "copying frame $i failed"; }; done
+  [ -f "$FRAMES_FROM/LICENSE" ] && cp "$FRAMES_FROM/LICENSE" "$stage/LICENSE"
+  [ -z "$LOGO" ] || cp "$LOGO" "$stage/logo.png" || { rm -rf "$stage"; die "copying the logo failed"; }
+  sed -i "s#/usr/share/plymouth/themes/kurenai_tech#${DST#"$ROOT"}#g" "$stage/kurenai_tech.plymouth"
+  [ -d "$DST" ] && mv "$DST" "$STATE/kurenai_tech.prev-$(date +%s)"
+  mv "$stage" "$DST"; ok "theme copied to $DST"
+  [ $norebuild = 1 ] || backup_initramfs
+  "$SETTHEME" "$NAME" || { warn "could not set the theme"; "$SETTHEME" "$prev" 2>/dev/null; die "nothing else was changed (theme folder stays, harmless)"; }
+  ok "default theme is now $NAME"
+  if ! rebuild "$norebuild"; then
+    warn "mkinitcpio failed; putting things back"
+    "$SETTHEME" "$prev" 2>/dev/null; restore_initramfs || say "  (no saved images to restore; your old ones were only replaced if mkinitcpio got that far)"
+    die "install rolled back to theme '$prev'. Fix the mkinitcpio error above and try again."
+  fi
+  say ""; say "done. Reboot to see it. If the prompt does not appear: at GRUB press e, delete the word 'splash' from the linux line, press Ctrl+x (text prompt)."
+  say "To go back: sudo $0 uninstall"
+}
+
+PAL_FILES="capl.png capm.png capr.png seal.png bullet.png kurenai_tech.script"
+palette_path() { # where the invoking user's palette lives (under sudo, HOME is root's, so ask for the real user's)
+  [ -n "${KURENAI_PLY_PALETTE:-}" ] && { printf '%s' "$KURENAI_PLY_PALETTE"; return; }
+  local h=""
+  [ -n "${SUDO_USER:-}" ] && h="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6)"
+  if [ -n "$h" ]; then printf '%s/.local/share/kurenai/palette.json' "$h"
+  else printf '%s/kurenai/palette.json' "${XDG_DATA_HOME:-$HOME/.local/share}"; fi
+}
+
+cmd_sync_colors() {
+  local dry=0 norebuild=0 from="" reset=0
+  while [ $# -gt 0 ]; do case "$1" in
+    --dry-run) dry=1;; --yes) YES=1;; --no-rebuild) norebuild=1;; --reset) reset=1;;
+    --from) from="${2:?--from needs a palette.json file}"; shift;;
+    *) die "unknown option: $1";; esac; shift; done
+  command -v python3 >/dev/null 2>&1 || die "sync-colors needs python3 (sudo pacman -S python). The installed theme keeps working without it."
+  local gen="$HERE/src/boxgen.py"; [ -f "$gen" ] || die "image generator not found: $gen (run this from the repo's plymouth folder)"
+  [ -d "$DST" ] || die "the theme is not installed yet: run 'sudo $0 install' first"
+  local pal="" src
+  if [ $reset = 1 ]; then src="the built-in KURENAI colours"
+  else
+    pal="${from:-$(palette_path)}"
+    [ -f "$pal" ] || die "no palette at $pal. Turn wallpaper colours on first (kurenai-ctl theme on, then pick a wallpaper), pass --from FILE, or use --reset for the built-in colours."
+    src="$pal"
+  fi
+  local stage; stage="$(mktemp -d)" || die "cannot create a temporary folder"
+  cp "$DST/kurenai_tech.script" "$stage/" || { rm -rf "$stage"; die "cannot read the installed theme script"; }
+  local out
+  if [ $reset = 1 ]; then out="$(python3 -I "$gen" --defaults --out "$stage" 2>&1)" || { rm -rf "$stage"; die "image generator failed: $out"; }
+  else out="$(python3 -I "$gen" --palette "$pal" --out "$stage" 2>&1)" || { rm -rf "$stage"; die "image generator failed: $out"; }; fi
+  local changed="" f; for f in $PAL_FILES; do cmp -s "$stage/$f" "$DST/$f" 2>/dev/null || changed="$changed $f"; done
+  say "boot colours from: $src"; printf '%s\n' "$out" | sed 's/^/  /'
+  if [ -z "$changed" ]; then rm -rf "$stage"; say "already up to date: nothing to change, no rebuild needed."; return 0; fi
+  say "plan:"
+  say "  1. save the current pill files to $STATE/colors-<time>/"
+  say "  2. replace in $DST:$changed"
+  [ $norebuild = 1 ] && say "  3. (initramfs rebuild skipped: --no-rebuild)" || say "  3. save your initramfs images to $STATE, then rebuild them (mkinitcpio -P)"
+  [ $dry = 1 ] && { rm -rf "$stage"; say "dry run: nothing changed."; return 0; }
+  need_root sync-colors "$@"
+  confirm "Go ahead?" || { rm -rf "$stage"; say "cancelled, nothing changed."; return 0; }
+  mkdir -p "$STATE"; local prev="$STATE/colors-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$prev"
+  for f in $PAL_FILES; do cp -p "$DST/$f" "$prev/" || { rm -rf "$stage" "$prev"; die "could not save $f; nothing changed"; }; done
+  ok "current pill files saved to $prev"
+  [ $norebuild = 1 ] || backup_initramfs
+  for f in $changed; do cp "$stage/$f" "$DST/$f" || { cp -p "$prev"/* "$DST/"; rm -rf "$stage"; die "copying $f failed; the old files were put back"; }; done
+  rm -rf "$stage"; ok "theme files updated"
+  if ! rebuild "$norebuild"; then
+    warn "mkinitcpio failed; putting the old pill files back"
+    cp -p "$prev"/* "$DST/"; restore_initramfs || say "  (no saved images to restore)"
+    die "sync-colors rolled back. Fix the mkinitcpio error above and try again."
+  fi
+  echo "$(date '+%Y-%m-%d %H:%M') from $src" > "$STATE/last-sync"
+  say ""; say "done. The next boot shows the new colours. To go back to the built-in ones: sudo $0 sync-colors --reset"
+}
+
+cmd_uninstall() {
+  local norebuild=0
+  while [ $# -gt 0 ]; do case "$1" in --yes) YES=1;; --no-rebuild) norebuild=1;; *) die "unknown option: $1";; esac; shift; done
+  need_root uninstall "$@"
+  local prev; prev="$(cat "$STATE/previous-theme" 2>/dev/null)"; [ -n "$prev" ] || prev=tech_a
+  say "this sets the Plymouth theme back to '$prev', rebuilds the initramfs and removes $DST."
+  confirm "Go ahead?" || { say "cancelled."; return 0; }
+  "$SETTHEME" "$prev" || die "could not set theme '$prev' (is it installed?). Nothing removed."
+  rebuild "$norebuild" || die "mkinitcpio failed; the theme folder was kept. Fix that and run uninstall again."
+  rm -rf "$DST"; ok "removed $DST"; say "done: Plymouth theme is '$prev' again."
+}
+
+case "${1:-status}" in
+  status) cmd_status;;
+  install) shift; cmd_install "$@";;
+  uninstall) shift; cmd_uninstall "$@";;
+  sync-colors) shift; cmd_sync_colors "$@";;
+  -h|--help|help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//';;
+  *) die "unknown command: $1 (try: status | install | uninstall | sync-colors)";;
+esac

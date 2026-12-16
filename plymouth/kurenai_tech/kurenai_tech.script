@@ -1,0 +1,196 @@
+## KURENAI Tech: the "Tech A" ring animation with the passphrase prompt as a pill (design C).
+## Based on tech_a by Aditya Shakya (@adi1090x), https://github.com/adi1090x/plymouth-themes (GPL-3.0). This file is GPL-3.0 too.
+## The pill's colours come from the shell palette: `kurenai-plymouth sync-colors` redraws the small PNGs and the COLORS block below.
+
+global.W = Window.GetWidth(0);
+global.H = Window.GetHeight(0);
+
+//------------------------------- palette (r, g, b are 0..1) -------------------------------
+//------------------------------- COLORS-BEGIN (rewritten by plymouth/src/boxgen.py and `kurenai-plymouth sync-colors`; do not edit by hand)
+global.TEXT = [0.957, 0.910, 0.745];
+global.HINT = [0.659, 0.639, 0.576];
+global.ERR = [1.000, 0.420, 0.361];
+//------------------------------- COLORS-END
+global.FONT = "Sans 18";
+global.FONT_SMALL = "Sans 14";
+
+//------------------------------- rings (unchanged from tech_a) ----------------------------
+global.FRAMES = 166;
+for (i = 0; i < global.FRAMES; i++)
+  global.ring_image[i] = Image("progress-" + i + ".png");
+global.ring_sprite = Sprite();
+global.ring_sprite.SetX(Window.GetX() + (W / 2 - global.ring_image[0].GetWidth() / 2));
+global.ring_sprite.SetY(Window.GetY() + (H / 2 - global.ring_image[0].GetHeight() / 2));
+global.ring_h = global.ring_image[0].GetHeight();
+
+//------------------------------- optional logo in the middle of the rings ----------------
+# logo.png is a 2x2 transparent placeholder until kurenai-plymouth install puts your own logo there.
+logo_img = Image("logo.png");
+if (logo_img.GetWidth() > 8) {
+  if (logo_img.GetWidth() > 200 || logo_img.GetHeight() > 200) {
+    k = Math.Min(200 / logo_img.GetWidth(), 200 / logo_img.GetHeight());
+    logo_img = logo_img.Scale(Math.Int(logo_img.GetWidth() * k), Math.Int(logo_img.GetHeight() * k));
+  }
+  global.logo_sprite = Sprite(logo_img);
+  global.logo_sprite.SetPosition(Math.Int(W / 2 - logo_img.GetWidth() / 2), Math.Int(H / 2 - logo_img.GetHeight() / 2), 10);
+}
+global.progress = 0;
+
+//------------------------------- the pill -------------------------------------------------
+# label (centred) / capsule: round seal, then one dot per typed character / hint or error line (centred)
+global.CW = Math.Min(560, W - 96);                 # capsule width
+global.CH = 60;
+global.CX = Math.Int((W - global.CW) / 2);
+global.BH = 156;                                   # label + capsule + hint
+global.BY = Math.Int(H / 2 + global.ring_h / 2 + 24);
+if (global.BY + global.BH > H - 24) global.BY = H - 24 - global.BH;
+global.CY = global.BY + 50;                        # top of the capsule
+global.FX = global.CX + 66;                        # where the dots / typed text start (right of the seal)
+global.FW = global.CW - 66 - 30;                   # room for them
+
+global.ui_visible = 0;      # 1 while the pill is up
+global.ui_fade = 0;         # 0..1, eased in by the refresh callback
+global.ui_sprites = [];     # every sprite of the pill, so one loop can fade them
+global.ui_count = 0;
+global.ui_prompt = "";      # prompt text the pill was built for
+global.bullets = [];
+global.bullet_count = 0;
+global.text_sprite = null;  # the typed text of a visible question
+global.message_sprite = null;
+global.hint_sprite = null;
+
+fun ui_add(sprite) {
+  global.ui_sprites[global.ui_count] = sprite;
+  global.ui_count++;
+  sprite.SetOpacity(global.ui_fade);
+  return sprite;
+}
+fun put_img(name, x, y, z) {
+  s = Sprite(Image(name));
+  s.SetPosition(x, y, z);
+  return ui_add(s);
+}
+fun solid(name, x, y, w, h, z) {
+  s = Sprite(Image(name).Scale(w, h));
+  s.SetPosition(x, y, z);
+  return ui_add(s);
+}
+fun fit(text, maxw, font) {
+  # shorten the text (and add "...") until it fits
+  t = text;
+  img = Image.Text(t, global.TEXT[0], global.TEXT[1], global.TEXT[2], 1, font);
+  while (img.GetWidth() > maxw && t.Length() > 4) {
+    t = t.SubString(0, t.Length() - 4) + "...";
+    img = Image.Text(t, global.TEXT[0], global.TEXT[1], global.TEXT[2], 1, font);
+  }
+  return t;
+}
+fun put_centered(text, colour, y, font) {
+  img = Image.Text(text, colour[0], colour[1], colour[2], 1, font);
+  s = Sprite(img);
+  s.SetPosition(Math.Int((global.W - img.GetWidth()) / 2), y, 120);
+  return ui_add(s);
+}
+
+fun ui_clear() {
+  for (i = 0; i < global.ui_count; i++) global.ui_sprites[i] = null;
+  global.ui_sprites = [];
+  global.ui_count = 0;
+  global.bullets = [];
+  global.bullet_count = 0;
+  global.text_sprite = null;
+  global.hint_sprite = null;
+  global.message_sprite = null;
+  global.ui_visible = 0;
+  global.ui_prompt = "";
+}
+
+fun ui_build(prompt) {
+  ui_clear();
+  global.ui_fade = 0;
+  global.ui_visible = 1;
+  global.ui_prompt = prompt;
+  label = prompt;
+  if (label == "" || label == null) label = "Enter passphrase";
+  label = fit(label, global.W - 96, global.FONT);
+  put_centered(label, global.TEXT, global.BY, global.FONT);
+  put_img("capl.png", global.CX, global.CY, 100);                                   # the capsule: two round ends, a stretched strip
+  solid("capm.png", global.CX + 30, global.CY, global.CW - 60, global.CH, 100);
+  put_img("capr.png", global.CX + global.CW - 30, global.CY, 100);
+  put_img("seal.png", global.CX + 10, global.CY + 10, 110);
+  global.hint_sprite = put_centered("Enter to unlock", global.HINT, global.CY + global.CH + 14, global.FONT_SMALL);
+}
+
+fun draw_bullets(count) {
+  # one filled circle per typed character; if the passphrase is long they close up so they stay inside the capsule
+  for (i = 0; i < global.bullet_count; i++) global.bullets[i] = null;
+  global.bullets = [];
+  pitch = 24;
+  if (count * pitch > global.FW) pitch = Math.Max(6, Math.Int(global.FW / count));
+  for (i = 0; i < count; i++) {
+    s = Sprite(Image("bullet.png"));
+    s.SetPosition(global.FX + i * pitch, global.CY + 22, 120);
+    s.SetOpacity(global.ui_fade);
+    global.bullets[i] = s;
+  }
+  global.bullet_count = count;
+}
+
+//------------------------------- animation -----------------------------------------------
+fun refresh_callback() {
+  global.ring_sprite.SetImage(global.ring_image[Math.Int(global.progress / 2) % global.FRAMES]);
+  global.progress++;
+  if (global.ui_visible == 1 && global.ui_fade < 1) {
+    global.ui_fade = Math.Min(1, global.ui_fade + 0.1);          # about a fifth of a second
+    for (i = 0; i < global.ui_count; i++) global.ui_sprites[i].SetOpacity(global.ui_fade);
+    for (i = 0; i < global.bullet_count; i++) global.bullets[i].SetOpacity(global.ui_fade);
+    if (global.text_sprite != null) global.text_sprite.SetOpacity(global.ui_fade);
+  }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+//------------------------------- passphrase (LUKS) ---------------------------------------
+fun DisplayPasswordCallback(prompt, bulletCount) {
+  if (global.ui_visible == 0 || global.ui_prompt != prompt) ui_build(prompt);
+  draw_bullets(bulletCount);
+}
+Plymouth.SetDisplayPasswordFunction(DisplayPasswordCallback);
+
+//------------------------------- other questions (the typed text is shown) ---------------
+fun DisplayQuestionCallback(prompt, entry) {
+  if (global.ui_visible == 0 || global.ui_prompt != prompt) ui_build(prompt);
+  global.text_sprite = null;                                      # the old text goes away (it is not kept in ui_sprites)
+  if (entry != "" && entry != null) {
+    t = fit(entry, global.FW, global.FONT);
+    img = Image.Text(t, global.TEXT[0], global.TEXT[1], global.TEXT[2], 1, global.FONT);
+    s = Sprite(img);
+    s.SetPosition(global.FX, global.CY + Math.Int((global.CH - img.GetHeight()) / 2), 120);
+    s.SetOpacity(global.ui_fade);
+    global.text_sprite = s;
+  }
+}
+Plymouth.SetDisplayQuestionFunction(DisplayQuestionCallback);
+
+//------------------------------- back to the plain animation -----------------------------
+fun DisplayNormalCallback() {
+  ui_clear();
+}
+Plymouth.SetDisplayNormalFunction(DisplayNormalCallback);
+
+//------------------------------- messages: under the pill when it is up, else at the top --
+fun MessageCallback(text) {
+  global.message_sprite = null;
+  if (global.ui_visible == 1 && global.hint_sprite != null) {
+    # the message takes the place of the "Enter to unlock" line
+    t = fit(text, global.W - 96, global.FONT_SMALL);
+    img = Image.Text(t, global.ERR[0], global.ERR[1], global.ERR[2], 1, global.FONT_SMALL);
+    global.hint_sprite.SetImage(img);
+    global.hint_sprite.SetX(Math.Int((global.W - img.GetWidth()) / 2));
+  } else {
+    t = fit(text, global.W - 96, global.FONT_SMALL);
+    s = Sprite(Image.Text(t, global.HINT[0], global.HINT[1], global.HINT[2], 1, global.FONT_SMALL));
+    s.SetPosition(global.W / 2 - s.GetImage().GetWidth() / 2, 32, 121);
+    global.message_sprite = s;
+  }
+}
+Plymouth.SetMessageFunction(MessageCallback);

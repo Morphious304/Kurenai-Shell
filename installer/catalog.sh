@@ -42,6 +42,7 @@ kitty|kitty|O|Terminal|0|0|-|-|kitty|A terminal for the launcher Run tab. Added 
 librsvg|librsvg|O|Cursor|0|1|-|cursor|librsvg|rsvg-convert, to recolour the Sumi cursor (Xcursor).
 xcursorgen|xorg-xcursorgen|O|Cursor|0|1|-|cursor|xorg-xcursorgen|xcursorgen, to recolour the Sumi cursor (Xcursor).
 hyprcursor|hyprcursor|O|Cursor|0|1|-|cursor|hyprcursor|hyprcursor-util, to recolour the Sumi cursor (hyprcursor).
+fastfetch-pkg|fastfetch|O|Fastfetch|0|0|-|fastfetch|fastfetch|The system summary that the fastfetch look themes.
 glass-git|git|O|Glass build tools|0|1|-|glass|git|hyprpm fetches the glass plugin with git.
 glass-cmake|cmake|O|Glass build tools|0|1|-|glass|cmake|hyprpm builds the glass plugin from source.
 glass-meson|meson|O|Glass build tools|0|1|-|glass|meson|hyprpm builds with meson.
@@ -69,6 +70,7 @@ notif|Switch on|1|1|Notifications|Makes KURENAI the notification daemon. mako, d
 autostart|Switch on|1|1|Start with the session|Adds ONE marked line so the shell starts when Hyprland does. Undo: kurenai-ctl disable-autostart
 start|Switch on|1|1|Start the shell now|Starts the shell detached (it only works inside a running Hyprland session).
 wallcolors|Look|0|1|Wallpaper colours|The shell, lock screen, Rofi and window borders follow your wallpaper (needs matugen). Undo: kurenai-ctl theme off
+fastfetch|Look|0|0|fastfetch look|Your terminal system summary in the KURENAI style (text-art logo). Your current ~/.config/fastfetch/config.jsonc is saved first. Undo: kurenai-fastfetch uninstall
 cursor|Look|0|1|Sumi cursor|The ink-brush cursor in Xcursor and hyprcursor, following the shell colours. One marked line. Undo: kurenai-ctl disable-cursor
 glass|Look|0|1|Glass (experimental)|Blur and edge light behind translucent panels, through the hyprglass plugin built with hyprpm. It once froze the author machine, so it has its own extra question at the end. Undo: kurenai-ctl disable-glass
 reduce|Performance|1|0|Reduce motion|No fades or slides in the shell, and Hyprland animations off. Lighter and calmer. Undo: kurenai-conf set reduceMotion false

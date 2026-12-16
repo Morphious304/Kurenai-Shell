@@ -1,0 +1,246 @@
+// KURENAI fastfetch config (look: Kasane). Install with fastfetch/kurenai-fastfetch (it saves your own config first).
+// Written by src/gen.py; plain JSON with comments, so editing it by hand is fine.
+// No public-IP row: that module makes a web request. To add it, append {"type": "publicip"} to "modules".
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "~/.config/fastfetch/kurenai-logo.txt",
+    "color": {
+      "1": "38;2;240;68;54",
+      "2": "38;2;244;232;190",
+      "3": "38;2;112;166;160",
+      "4": "38;2;184;40;30"
+    },
+    "padding": {
+      "top": 0,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": " ",
+    "color": {
+      "keys": "38;2;168;163;147",
+      "title": "1;38;2;244;232;190",
+      "output": "38;2;244;232;190",
+      "separator": "38;2;168;163;147"
+    },
+    "brightColor": false,
+    "duration": {
+      "abbreviation": false,
+      "spaceBeforeUnit": "default"
+    },
+    "size": {
+      "maxPrefix": "YB",
+      "binaryPrefix": "iec",
+      "ndigits": 2,
+      "spaceBeforeUnit": "default"
+    },
+    "temp": {
+      "unit": "D",
+      "ndigits": 1,
+      "color": {
+        "green": "38;2;112;166;160",
+        "yellow": "38;2;240;163;51",
+        "red": "38;2;240;68;54"
+      },
+      "spaceBeforeUnit": "default"
+    },
+    "percent": {
+      "type": [
+        "num",
+        "num-color"
+      ],
+      "ndigits": 0,
+      "color": {
+        "green": "38;2;112;166;160",
+        "yellow": "38;2;240;163;51",
+        "red": "38;2;240;68;54"
+      },
+      "spaceBeforeUnit": "default",
+      "width": 0
+    },
+    "bar": {
+      "char": {
+        "elapsed": "■",
+        "total": "-"
+      },
+      "border": {
+        "left": "[ ",
+        "right": " ]",
+        "leftElapsed": "",
+        "rightElapsed": ""
+      },
+      "color": {
+        "elapsed": "auto",
+        "total": "38;2;98;94;86",
+        "border": "38;2;168;163;147"
+      },
+      "width": 10
+    },
+    "key": {
+      "width": 20,
+      "type": "string",
+      "paddingLeft": 0,
+      "language": "en"
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "color": {
+        "user": "38;2;240;68;54",
+        "at": "38;2;168;163;147",
+        "host": "38;2;112;166;160"
+      }
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;240;68;54}╭─{#38;2;240;68;54}{#48;2;240;68;54;38;2;26;26;25}SYSTEM 環境{#}{#38;2;240;68;54}──╮"
+    },
+    {
+      "type": "os",
+      "key": "{#38;2;240;68;54}│  {#1;38;2;216;207;179}OS           {#38;2;240;68;54}│"
+    },
+    {
+      "type": "kernel",
+      "key": "{#38;2;240;68;54}│  {#1;38;2;216;207;179}Kernel       {#38;2;240;68;54}│"
+    },
+    {
+      "type": "packages",
+      "key": "{#38;2;240;68;54}│ 󰏖 {#1;38;2;216;207;179}Packages     {#38;2;240;68;54}│",
+      "disabled": [
+        "apk"
+      ]
+    },
+    {
+      "type": "shell",
+      "key": "{#38;2;240;68;54}│  {#1;38;2;216;207;179}Shell        {#38;2;240;68;54}│"
+    },
+    {
+      "type": "uptime",
+      "key": "{#38;2;240;68;54}│  {#1;38;2;216;207;179}Uptime       {#38;2;240;68;54}│"
+    },
+    {
+      "type": "datetime",
+      "key": "{#38;2;240;68;54}│  {#1;38;2;216;207;179}Date         {#38;2;240;68;54}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;240;68;54}╰────────────────╯"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;112;166;160}╭─{#38;2;112;166;160}{#48;2;112;166;160;38;2;26;26;25}DESKTOP 画面{#}{#38;2;112;166;160}─╮"
+    },
+    {
+      "type": "wm",
+      "key": "{#38;2;112;166;160}│  {#1;38;2;216;207;179}WM           {#38;2;112;166;160}│"
+    },
+    {
+      "type": "de",
+      "key": "{#38;2;112;166;160}│  {#1;38;2;216;207;179}DE           {#38;2;112;166;160}│"
+    },
+    {
+      "type": "wmtheme",
+      "key": "{#38;2;112;166;160}│ 󰓸 {#1;38;2;216;207;179}WM Theme     {#38;2;112;166;160}│"
+    },
+    {
+      "type": "theme",
+      "key": "{#38;2;112;166;160}│ 󰉼 {#1;38;2;216;207;179}Theme        {#38;2;112;166;160}│"
+    },
+    {
+      "type": "icons",
+      "key": "{#38;2;112;166;160}│  {#1;38;2;216;207;179}Icons        {#38;2;112;166;160}│"
+    },
+    {
+      "type": "font",
+      "key": "{#38;2;112;166;160}│  {#1;38;2;216;207;179}Fonts        {#38;2;112;166;160}│"
+    },
+    {
+      "type": "cursor",
+      "key": "{#38;2;112;166;160}│ 󰆿 {#1;38;2;216;207;179}Cursor       {#38;2;112;166;160}│"
+    },
+    {
+      "type": "terminal",
+      "key": "{#38;2;112;166;160}│  {#1;38;2;216;207;179}Terminal     {#38;2;112;166;160}│"
+    },
+    {
+      "type": "terminalfont",
+      "key": "{#38;2;112;166;160}│  {#1;38;2;216;207;179}Term Font    {#38;2;112;166;160}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;112;166;160}╰────────────────╯"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;240;163;51}╭─{#38;2;240;163;51}{#48;2;240;163;51;38;2;26;26;25}HARDWARE 機械{#}{#38;2;240;163;51}╮"
+    },
+    {
+      "type": "host",
+      "key": "{#38;2;240;163;51}│ 󰌢 {#1;38;2;216;207;179}Host         {#38;2;240;163;51}│"
+    },
+    {
+      "type": "cpu",
+      "key": "{#38;2;240;163;51}│  {#1;38;2;216;207;179}CPU          {#38;2;240;163;51}│"
+    },
+    {
+      "type": "gpu",
+      "key": "{#38;2;240;163;51}│ 󰾲 {#1;38;2;216;207;179}GPU          {#38;2;240;163;51}│"
+    },
+    {
+      "type": "memory",
+      "key": "{#38;2;240;163;51}│  {#1;38;2;216;207;179}Memory       {#38;2;240;163;51}│"
+    },
+    {
+      "type": "swap",
+      "key": "{#38;2;240;163;51}│ 󰓡 {#1;38;2;216;207;179}Swap         {#38;2;240;163;51}│"
+    },
+    {
+      "type": "display",
+      "key": "{#38;2;240;163;51}│ 󰍹 {#1;38;2;216;207;179}Display      {#38;2;240;163;51}│"
+    },
+    {
+      "type": "battery",
+      "key": "{#38;2;240;163;51}│  {#1;38;2;216;207;179}Battery      {#38;2;240;163;51}│"
+    },
+    {
+      "type": "poweradapter",
+      "key": "{#38;2;240;163;51}│ 󰚥 {#1;38;2;216;207;179}Power        {#38;2;240;163;51}│"
+    },
+    {
+      "type": "disk",
+      "key": "{#38;2;240;163;51}│  {#1;38;2;216;207;179}Disk         {#38;2;240;163;51}│",
+      "hideFolders": "/efi:/boot:/boot/*",
+      "format": "{mountpoint}  {size-used} / {size-total} - {filesystem}"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;240;163;51}╰────────────────╯"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;201;141;181}╭─{#38;2;201;141;181}{#48;2;201;141;181;38;2;26;26;25}NETWORK 回線{#}{#38;2;201;141;181}─╮"
+    },
+    {
+      "type": "localip",
+      "key": "{#38;2;201;141;181}│ 󰩟 {#1;38;2;216;207;179}Local IP     {#38;2;201;141;181}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;201;141;181}╰────────────────╯"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle",
+      "paddingLeft": 0,
+      "key": " "
+    }
+  ]
+}

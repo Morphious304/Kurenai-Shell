@@ -4,6 +4,33 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Plymouth: the passphrase is a pill now, and it can match your wallpaper
+- Changed: the passphrase prompt is no longer a box that copies the GRUB terminal. It is a pill (design C): the prompt line centred above a capsule input with the round 紅 seal, one dot per typed character, and the hint or error line under it. The ring animation is untouched.
+- New: `kurenai-plymouth sync-colors` recolours the pill from your wallpaper palette (the matugen file the shell already uses; follows "keep my vermilion accent"), with `--dry-run`, `--reset` and `--from FILE`. Plymouth cannot read matugen at boot, so the colours are baked in and it needs root plus an initramfs rebuild; it does nothing when nothing changed, saves the old files first and rolls back if `mkinitcpio` fails. Never automatic.
+- New: a contrast floor (text 7:1, hint and error 4.5:1, outline and dots 3:1) so a pale wallpaper cannot make the prompt unreadable.
+- Fixed (found by reading the old script, not reproduced): the typed text of a plain-text question was also kept in the list of box sprites, so after a backspace the old, longer text could stay drawn behind the new one. It is now a single sprite that is replaced.
+- `plymouth/src/boxgen.py` draws the five small images with the standard library only (no Pillow, no fonts); `build.py` now just calls it.
+- Checked in the real Plymouth script engine (virtual display, keystrokes sent) and in a fake root (28 + 30 checks); **not run in a real initramfs or boot, and not with matugen itself.** See docs/PLYMOUTH.md.
+
+## fastfetch: Kasane
+- New: `fastfetch/`, the fastfetch look "Kasane". One rounded box per section in its own colour (System vermilion, Desktop teal, Hardware amber, Network rose), each with the section name and its kanji as a slim pill set into the top edge. Same rows, order and Nerd Font icons as a standard fastfetch setup; plain numbers for memory and battery (no bars).
+- New: the Arch logo is real text now (braille characters, 62x32 cells) with four colours, instead of an image. The closed eye, the small left eye and the open smile are hand-drawn on the dot grid, because the automatic downscale lost them.
+- New: `fastfetch/kurenai-fastfetch` (`status`, `install`, `uninstall`), and an optional "fastfetch look" step in the installer (off in Minimal and Full unless you tick it). Your own `config.jsonc` is saved first and `uninstall` puts it back.
+- Fixed while building it: newer fastfetch renamed the bar settings (`char.elapsed`, `char.total`, `border.left`, `border.right`), and the first config used the old names; the Packages row was missing; the installer step did not exist and the standalone script now verifies every copy and says where it put the files.
+- The public-IP row is left out on purpose (it makes a web request); the local IP stays.
+- Checked: the config parses, every key was looked up in fastfetch's own source code, the deploy and install/uninstall run in a fake home. **Not run through a real fastfetch.** See docs/FASTFETCH.md.
+
+## Plymouth: the passphrase prompt in a black box
+- New: `plymouth/`, theme `kurenai_tech`: the Tech A ring animation, and when the disk asks for its LUKS passphrase the prompt appears in a box that matches the GRUB terminal box (near-black panel, hairline, vermilion edge, 紅 seal, one dot per typed character, error line on a wrong passphrase).
+- New: `plymouth/kurenai-plymouth` (`status`, `install`, `uninstall`). Takes the ring frames from your own installed tech_a, saves your initramfs images, rebuilds with `mkinitcpio -P`, and rolls back on any failure. Never edits `mkinitcpio.conf`.
+- Checked in the real Plymouth script engine (virtual display) and in a fake root (28 checks); **not run in a real initramfs or boot.** See docs/PLYMOUTH.md.
+
+## GRUB theme (Hanko)
+- New: `grub/`, a 1920x1080 GRUB theme in the shell palette: ink panel, vermilion selector, cream text, six visible rows with scrolling, a draining countdown bar, original icons for Arch, linux-lts, Advanced, UEFI and Morph Recovery.
+- New: `grub/kurenai-grub` (`status`, `install`, `uninstall`, `classes`, `auto`). Backs up first, checks the new `grub.cfg` with `grub-script-check`, restores on any failure, and `uninstall` puts `/etc/default/grub` back byte for byte.
+- `kurenai-grub classes` gives the Advanced submenu, the UEFI entry and the lts/base kernel entries their own icon class; `auto on` re-applies it whenever `grub.cfg` is regenerated.
+- Checked in real GRUB 2.12 under QEMU/OVMF and in a fake root; **not run on a real machine.** See docs/GRUB.md.
+
 ## Glass: `kurenai-ctl glass-now`, and a clearer warning when the safety net has glass off
 - New: **`kurenai-ctl glass-now`** loads the plugin in the running session (if it is not loaded) and then re-reads your config, which is the part a bare `hyprpm reload` does not do. Without that second step the plugin runs on its own defaults and the KURENAI settings (the tint, and the glass on the bar and panels) are not applied. It refuses, with the reason, if the glass hook is off or the safety net has glass switched off.
 - `kurenai-ctl glass-status` now says so when the plugin is loaded but the safety net has glass OFF (windows then get the plugin defaults and the shell gets none).

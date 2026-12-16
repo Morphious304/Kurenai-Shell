@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=kurenai_tech
+Description=Tech A rings with the passphrase prompt as a colour-matched pill (KURENAI)
+Comment=Based on tech_a by Aditya Shakya (@adi1090x), GPL-3.0
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/kurenai_tech
+ScriptFile=/usr/share/plymouth/themes/kurenai_tech/kurenai_tech.script

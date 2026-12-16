@@ -374,6 +374,9 @@ If something misbehaves, start with `kurenai-ctl validate`, then [docs/TROUBLESH
 | [PANELS](docs/PANELS.md) · [CLIPBOARD-AND-SYSMON](docs/CLIPBOARD-AND-SYSMON.md) · [SHORTCUTS-PAGE](docs/SHORTCUTS-PAGE.md) · [WORKSPACES](docs/WORKSPACES.md) | the individual panels |
 | [CURSOR](docs/CURSOR.md) | the Sumi cursor: quick way, by hand (Xcursor and hyprcursor), follows the theme |
 | [EXIT](docs/EXIT.md) | leaving: the exit screen, `kurenai-session`, the black-screen option |
+| [FASTFETCH](docs/FASTFETCH.md) | the fastfetch look (Kasane boxes), the text-art logo, `kurenai-fastfetch`, undo |
+| [GRUB](docs/GRUB.md) | the boot-menu theme, `kurenai-grub`, icons, undo |
+| [Plymouth](docs/PLYMOUTH.md) | Tech A rings with the LUKS prompt as a pill, colours that follow your wallpaper (`sync-colors`), `kurenai-plymouth`, undo |
 | [LOOK-AND-MOTION](docs/LOOK-AND-MOTION.md) | the Hyprland window look and animations: what they are, why, the knobs |
 | [GLASS](docs/GLASS.md) | the optional hyprglass module |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | symptoms and fixes |

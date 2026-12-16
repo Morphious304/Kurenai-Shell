@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# kurenai-fastfetch: installs the KURENAI fastfetch look (Ink & Seal config + braille logo) into ~/.config/fastfetch.
+#
+#   kurenai-fastfetch status                 read-only report
+#   kurenai-fastfetch install [--yes]        copy config.jsonc + kurenai-logo.txt; your old config.jsonc is saved first
+#   kurenai-fastfetch uninstall [--yes]      put the saved config back (or remove ours if there was none)
+#
+# User-level only: touches ~/.config/fastfetch/ (nothing else, no root, no network).
+set -u
+DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch"
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+# the files live next to this script (repo / tarball) or, after the KURENAI installer ran, in ~/.local/share/kurenai/fastfetch
+[ -f "$HERE/config.jsonc" ] || HERE="${XDG_DATA_HOME:-$HOME/.local/share}/kurenai/fastfetch"
+BAK="$DIR/config.jsonc.kurenai-backup"; MARK="KURENAI fastfetch config"
+say() { printf '%s\n' "$*"; }; ok() { printf '  ok    %s\n' "$*"; }; warn() { printf '  WARN  %s\n' "$*"; }; die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+confirm() { [ "${YES:-0}" = 1 ] && return 0; printf '%s [y/N] ' "$1"; read -r a; [ "$a" = y ] || [ "$a" = Y ]; }
+ours() { [ -f "$DIR/config.jsonc" ] && grep -q "$MARK" "$DIR/config.jsonc"; }
+
+cmd_status() {
+  say "KURENAI fastfetch: status (read-only)"
+  command -v fastfetch >/dev/null 2>&1 && ok "fastfetch found: $(fastfetch --version 2>/dev/null | head -n1)" || warn "fastfetch not found (pacman -S fastfetch)"
+  [ -f "$HERE/config.jsonc" ] && [ -f "$HERE/kurenai-logo.txt" ] && ok "files next to this script" || warn "config.jsonc / kurenai-logo.txt missing in $HERE"
+  if ours; then ok "KURENAI config is installed in $DIR"; elif [ -f "$DIR/config.jsonc" ]; then say "  --    you have your own config.jsonc in $DIR (not touched)"; else say "  --    no config.jsonc in $DIR yet"; fi
+  [ -f "$BAK" ] && ok "your previous config is saved: $BAK"
+  [ -f "$DIR/kurenai-logo.txt" ] && ok "logo installed" || say "  --    logo not installed"
+}
+cmd_install() {
+  [ -f "$HERE/config.jsonc" ] && [ -f "$HERE/kurenai-logo.txt" ] || die "config.jsonc / kurenai-logo.txt not found next to this script"
+  mkdir -p "$DIR" || die "cannot create $DIR"
+  if [ -f "$DIR/config.jsonc" ] && ! ours; then
+    [ -f "$BAK" ] && die "$BAK already exists; move it away first so your original is never overwritten"
+    confirm "Save your current config.jsonc as $BAK and install the KURENAI one?" || die "cancelled"
+    cp -p "$DIR/config.jsonc" "$BAK" || die "backup failed, nothing changed"; ok "saved your config: $BAK"
+  fi
+  cp "$HERE/kurenai-logo.txt" "$DIR/kurenai-logo.txt" && cp "$HERE/config.jsonc" "$DIR/config.jsonc" || die "copy failed"
+  cmp -s "$HERE/config.jsonc" "$DIR/config.jsonc" && cmp -s "$HERE/kurenai-logo.txt" "$DIR/kurenai-logo.txt" || die "the copied files do not match the originals"
+  ok "copied: $DIR/config.jsonc and $DIR/kurenai-logo.txt"
+  ok "installed. Run: fastfetch"; say "  undo: $0 uninstall"
+}
+cmd_uninstall() {
+  ours || die "the installed config.jsonc is not the KURENAI one (nothing to undo)"
+  confirm "Remove the KURENAI fastfetch files$( [ -f "$BAK" ] && echo ' and restore your saved config' )?" || die "cancelled"
+  if [ -f "$BAK" ]; then mv -f "$BAK" "$DIR/config.jsonc"; ok "restored your config"; else rm -f "$DIR/config.jsonc"; ok "removed config.jsonc"; fi
+  rm -f "$DIR/kurenai-logo.txt"; ok "removed the logo"
+}
+YES=0; cmd="${1:-status}"; shift || true
+for a in "$@"; do case "$a" in --yes|-y) YES=1;; *) die "unknown option $a";; esac; done
+case "$cmd" in status) cmd_status;; install) cmd_install;; uninstall) cmd_uninstall;; *) die "usage: $0 status|install|uninstall [--yes]";; esac

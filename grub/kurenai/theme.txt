@@ -1,0 +1,75 @@
+# KURENAI GRUB theme, 1920x1080. Colours are the shell's tokens (docs/GRUB.md).
+# Only GRUB's stock gfxmenu features are used: nothing here needs a patched GRUB.
+
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#242424"
+
+# the `c` command line and the `e` editor
+terminal-font: "Kurenai Mono Regular 18"
+terminal-box: "terminal_box_*.png"
+terminal-left: "300"
+terminal-top: "120"
+terminal-width: "1320"
+terminal-height: "840"
+terminal-border: "20"
+
++ boot_menu {
+    left = 1190
+    top = 292
+    width = 690
+    height = 468
+    item_font = "Kurenai Sans Regular 22"
+    selected_item_font = "Kurenai Sans Regular 22"
+    item_color = "#D8CFB3"
+    selected_item_color = "#F4E8BE"
+    icon_width = 40
+    icon_height = 40
+    item_icon_space = 18
+    item_height = 64
+    # item_padding is also the inset of the list on all sides: rows start 24 px below `top`, and the list
+    # shows (height - 2*padding) / (item_height + item_spacing) rows = (468 - 48) / 70 = 6
+    item_padding = 24
+    item_spacing = 6
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = true
+    scrollbar_width = 6
+    scrollbar_thumb = "scroll_thumb_*.png"
+    scrollbar_frame = "scroll_frame_*.png"
+}
+
+# countdown: text and a hairline bar, both only while GRUB is counting down
++ label {
+    id = "__timeout__"
+    left = 1214
+    top = 768
+    width = 642
+    height = 26
+    font = "Kurenai Sans Regular 18"
+    color = "#A8A393"
+    align = "left"
+    text = "Booting the highlighted entry in %d s"
+}
++ progress_bar {
+    id = "__timeout__"
+    left = 1214
+    top = 806
+    width = 640
+    height = 3
+    show_text = false
+    # GRUB fills this bar as time passes; the colours are swapped so the vermilion part is what is LEFT (it drains)
+    fg_color = "#34322E"
+    bg_color = "#F04436"
+    border_color = "#34322E"
+}
+
++ label {
+    left = 1214
+    top = 1010
+    width = 642
+    height = 24
+    font = "Kurenai Sans Regular 18"
+    color = "#A8A393"
+    align = "left"
+    text = "↑ ↓ select   ·   Enter boot   ·   e edit   ·   c command line"
+}

@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# kurenai-grub: installs the KURENAI GRUB theme, safely and reversibly.
+#
+#   kurenai-grub status                 read-only report (no root needed)
+#   kurenai-grub install [--dry-run] [--yes] [--theme-dir DIR]
+#   kurenai-grub uninstall [--yes]
+#   kurenai-grub classes [--check|--apply]   add the icon classes to /boot/grub/grub.cfg (idempotent)
+#   kurenai-grub auto on|off            re-apply the icon classes whenever grub.cfg is regenerated (systemd path unit)
+#
+# What it changes (and nothing else): /etc/default/grub (a marked block; your own GRUB_THEME / GRUB_GFXMODE /
+# GRUB_GFXPAYLOAD_LINUX lines are commented out, not deleted), /boot/grub/themes/kurenai/, /boot/grub/grub.cfg
+# (regenerated with grub-mkconfig, checked with grub-script-check, the old one kept). It never touches the
+# bootloader install (no grub-install), the EFI variables, or the kernel entries themselves.
+# Everything is backed up under /var/lib/kurenai-grub and `uninstall` puts it back.
+set -u
+ROOT="${KURENAI_GRUB_ROOT:-}"                          # only set by the tests
+DEFFILE="$ROOT/etc/default/grub"; BOOTGRUB="$ROOT/boot/grub"; GRUBCFG="$BOOTGRUB/grub.cfg"
+THEME_DST="$BOOTGRUB/themes/kurenai"; THEME_REAL="/boot/grub/themes/kurenai/theme.txt"
+STATE="$ROOT/var/lib/kurenai-grub"; UNITDIR="$ROOT/etc/systemd/system"; SELF_DST="$ROOT/usr/local/sbin/kurenai-grub"
+MKCONFIG="${KURENAI_GRUB_MKCONFIG:-grub-mkconfig}"; SCRIPTCHECK="${KURENAI_GRUB_SCRIPTCHECK:-grub-script-check}"
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+BEGIN="# >>> KURENAI GRUB (kurenai-grub install) >>>"; END="# <<< KURENAI GRUB <<<"; OFFTAG="#kurenai-off# "
+
+say() { printf '%s\n' "$*"; }; ok() { printf '  ok    %s\n' "$*"; }; warn() { printf '  WARN  %s\n' "$*"; }; die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+need_root() { [ -n "$ROOT" ] || [ "$(id -u)" = 0 ] || die "this step edits /etc and /boot, so it needs root. Run: sudo $0 $*"; }
+confirm() { [ "${YES:-0}" = 1 ] && return 0; printf '%s [y/N] ' "$1"; read -r a; [ "$a" = y ] || [ "$a" = Y ]; }
+
+# ---- the icon-class filter -------------------------------------------------------------------------------
+# grub-mkconfig gives the kernel entries, the "Advanced options" submenu and "UEFI Firmware Settings" no class of
+# their own, and GRUB picks a theme icon by class. This adds one class in front of the existing ones (the first
+# class that has an icon wins). Titles and ids are not touched, so grub-reboot / grub-set-default are unaffected.
+classes_filter() {
+  sed -E \
+    -e "/^[[:space:]]*submenu '[^']*Advanced options for /{/--class kurenai-/!s/^([[:space:]]*submenu '[^']*')/\1 --class kurenai-advanced/}" \
+    -e "/^[[:space:]]*menuentry '[^']*linux-lts[ ']/{/--class kurenai-/!s/^([[:space:]]*menuentry '[^']*')/\1 --class kurenai-lts/}" \
+    -e "/^[[:space:]]*menuentry '[^']*with Linux linux( \(|')/{/--class kurenai-/!s/^([[:space:]]*menuentry '[^']*')/\1 --class kurenai-base/}" \
+    -e "/^[[:space:]]*menuentry 'UEFI Firmware Settings'/{/--class kurenai-/!s/^([[:space:]]*menuentry 'UEFI Firmware Settings')/\1 --class kurenai-uefi/}"
+}
+check_cfg() { # $1 = file; syntax-check with GRUB's own checker when it is installed
+  if command -v "$SCRIPTCHECK" >/dev/null 2>&1; then "$SCRIPTCHECK" "$1" >/dev/null 2>&1; else return 0; fi
+}
+cmd_classes() {
+  local mode="${1:---apply}" quiet="${2:-}"
+  [ -f "$GRUBCFG" ] || die "$GRUBCFG not found (run grub-mkconfig first)"
+  local tmp="$GRUBCFG.kurenai-tmp"
+  classes_filter < "$GRUBCFG" > "$tmp" || { rm -f "$tmp"; die "filter failed"; }
+  if cmp -s "$GRUBCFG" "$tmp"; then rm -f "$tmp"; [ "$quiet" = --quiet ] || say "icon classes: already in place (nothing to change)"; return 0; fi
+  if [ "$mode" = --check ]; then
+    say "icon classes would be added to:"; diff <(cat "$GRUBCFG") "$tmp" | grep '^>' | cut -c1-140; rm -f "$tmp"; return 0
+  fi
+  need_root classes --apply
+  check_cfg "$tmp" || { rm -f "$tmp"; die "the changed grub.cfg failed grub-script-check; left the original untouched"; }
+  [ -e "$GRUBCFG.kurenai-pre-classes" ] || cp -p "$GRUBCFG" "$GRUBCFG.kurenai-pre-classes"
+  chmod --reference="$GRUBCFG" "$tmp" 2>/dev/null; mv -f "$tmp" "$GRUBCFG"        # same directory: an atomic replace
+  [ "$quiet" = --quiet ] || say "icon classes: added to $GRUBCFG ($(grep -c -- '--class kurenai-' "$GRUBCFG") entries)"
+}
+
+# ---- /etc/default/grub -----------------------------------------------------------------------------------
+KEYS='GRUB_THEME|GRUB_BACKGROUND|GRUB_GFXMODE|GRUB_GFXPAYLOAD_LINUX'
+strip_block() { awk -v b="$BEGIN" -v e="$END" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' "$DEFFILE"; }
+edit_default_grub() { # writes the new content to stdout
+  strip_block | sed -E "s/^(($KEYS)=)/$OFFTAG\1/"
+  cat <<BLOCK
+$BEGIN
+GRUB_THEME="$THEME_REAL"
+GRUB_GFXMODE="1920x1080,auto"
+GRUB_GFXPAYLOAD_LINUX="keep"
+$END
+BLOCK
+}
+restore_default_grub() { strip_block | sed -E "s/^$OFFTAG//"; }
+
+cmd_install() {
+  local dry=0 src="$HERE/kurenai"
+  while [ $# -gt 0 ]; do case "$1" in --dry-run) dry=1 ;; --yes) YES=1 ;; --theme-dir) src="${2:?--theme-dir needs a folder}"; shift ;; *) die "unknown option $1" ;; esac; shift; done
+  [ -f "$src/theme.txt" ] || die "no theme.txt in $src"
+  [ -f "$DEFFILE" ] || die "$DEFFILE not found: is GRUB installed?"
+  command -v "$MKCONFIG" >/dev/null 2>&1 || die "$MKCONFIG not found: is the grub package installed?"
+  if grep -Eq '^[[:space:]]*GRUB_TERMINAL(_OUTPUT)?=("?console"?)' "$DEFFILE"; then warn "GRUB_TERMINAL=console is set: a theme can only show on the graphical terminal. Remove that line, or the theme will not appear."; fi
+  say "Plan:"
+  say "  1. back up $DEFFILE and $GRUBCFG into $STATE"
+  say "  2. copy the theme ($src) to $THEME_DST"
+  say "  3. in $DEFFILE: comment out your GRUB_THEME / GRUB_BACKGROUND / GRUB_GFXMODE / GRUB_GFXPAYLOAD_LINUX lines (kept, not deleted) and add a marked block:"
+  edit_default_grub | awk -v b="$BEGIN" -v e="$END" '$0==b{p=1} p{print "       " $0} $0==e{p=0}'
+  say "  4. regenerate grub.cfg into a temporary file, add the icon classes, check it with grub-script-check, then replace the real one"
+  [ "$dry" = 1 ] && { say; say "(dry run: nothing was changed)"; return 0; }
+  need_root install; confirm "Go ahead?" || { say "cancelled, nothing changed"; return 1; }
+  local ts; ts="$(date +%Y%m%d-%H%M%S)"; mkdir -p "$STATE"
+  cp -p "$DEFFILE" "$STATE/default-grub.$ts"; [ -f "$GRUBCFG" ] && cp -p "$GRUBCFG" "$STATE/grub.cfg.$ts"
+  echo "$ts" > "$STATE/last-backup"
+  mkdir -p "$THEME_DST" && cp -a "$src/." "$THEME_DST/" || die "could not copy the theme"
+  edit_default_grub > "$DEFFILE.kurenai-new" && chmod --reference="$DEFFILE" "$DEFFILE.kurenai-new" 2>/dev/null && mv -f "$DEFFILE.kurenai-new" "$DEFFILE"
+  local new="$GRUBCFG.kurenai-new"
+  if ! "$MKCONFIG" -o "$new" >/dev/null 2>"$STATE/mkconfig.log"; then
+    rm -f "$new"; cp -p "$STATE/default-grub.$ts" "$DEFFILE"; die "grub-mkconfig failed (log: $STATE/mkconfig.log). /etc/default/grub was put back; grub.cfg was not touched."
+  fi
+  classes_filter < "$new" > "$new.2" && mv -f "$new.2" "$new"
+  if ! check_cfg "$new"; then rm -f "$new"; cp -p "$STATE/default-grub.$ts" "$DEFFILE"; die "the new grub.cfg failed grub-script-check. Everything was put back; grub.cfg was not touched."; fi
+  chmod --reference="$GRUBCFG" "$new" 2>/dev/null; mv -f "$new" "$GRUBCFG"
+  say; say "Installed. Reboot to see it (or: the preview steps in docs/GRUB.md)."
+  say "Undo any time with: sudo $0 uninstall"
+  say "Icons for the lts / advanced / UEFI entries are lost each time grub.cfg is regenerated (Morph does that); to keep them: sudo $0 auto on"
+}
+
+cmd_uninstall() {
+  [ "${1:-}" = --yes ] && YES=1
+  need_root uninstall; [ -f "$DEFFILE" ] || die "$DEFFILE not found"
+  say "This removes the KURENAI block from $DEFFILE (re-enabling the lines it commented out), deletes $THEME_DST,"
+  say "turns the auto re-apply off, and regenerates grub.cfg. Backups stay in $STATE."
+  confirm "Go ahead?" || { say "cancelled"; return 1; }
+  cmd_auto off >/dev/null 2>&1
+  restore_default_grub > "$DEFFILE.kurenai-new" && chmod --reference="$DEFFILE" "$DEFFILE.kurenai-new" 2>/dev/null && mv -f "$DEFFILE.kurenai-new" "$DEFFILE"
+  rm -rf "$THEME_DST"
+  local new="$GRUBCFG.kurenai-new"
+  if "$MKCONFIG" -o "$new" >/dev/null 2>&1 && check_cfg "$new"; then chmod --reference="$GRUBCFG" "$new" 2>/dev/null; mv -f "$new" "$GRUBCFG"; say "grub.cfg regenerated without the theme."
+  else rm -f "$new"; warn "could not regenerate grub.cfg; run: sudo grub-mkconfig -o /boot/grub/grub.cfg. (The old grub.cfg still works: GRUB shows its plain menu if the theme folder is gone.)"; fi
+  say "Done. Your original settings are back in $DEFFILE."
+}
+
+cmd_auto() {
+  case "${1:-}" in
+    on)
+      need_root auto on
+      mkdir -p "$(dirname "$SELF_DST")" "$UNITDIR"; install -m 0755 "$HERE/$(basename "$0")" "$SELF_DST"
+      cat > "$UNITDIR/kurenai-grub-classes.service" <<UNIT
+[Unit]
+Description=Add the KURENAI icon classes to grub.cfg
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kurenai-grub classes --apply --quiet
+UNIT
+      cat > "$UNITDIR/kurenai-grub-classes.path" <<UNIT
+[Unit]
+Description=Re-apply the KURENAI icon classes when grub.cfg is regenerated
+[Path]
+PathChanged=/boot/grub/grub.cfg
+[Install]
+WantedBy=multi-user.target
+UNIT
+      if [ -z "$ROOT" ]; then systemctl daemon-reload && systemctl enable --now kurenai-grub-classes.path; fi
+      say "auto re-apply: on (unit files in /etc/systemd/system, helper copied to /usr/local/sbin/kurenai-grub)"; cmd_classes --apply ;;
+    off)
+      need_root auto off
+      [ -z "$ROOT" ] && { systemctl disable --now kurenai-grub-classes.path 2>/dev/null; }
+      rm -f "$UNITDIR/kurenai-grub-classes.path" "$UNITDIR/kurenai-grub-classes.service" "$SELF_DST"
+      [ -z "$ROOT" ] && systemctl daemon-reload 2>/dev/null
+      say "auto re-apply: off" ;;
+    *) die "usage: kurenai-grub auto on|off" ;;
+  esac
+}
+
+cmd_status() {
+  say "KURENAI GRUB status (read-only)"
+  [ -d "$THEME_DST" ] && ok "theme folder: $THEME_DST ($(ls "$THEME_DST" | wc -l) files)" || warn "theme folder missing: $THEME_DST"
+  [ -f "$THEME_DST/theme.txt" ] || warn "no theme.txt in the theme folder"
+  if grep -Fxq "$BEGIN" "$DEFFILE" 2>/dev/null; then ok "/etc/default/grub has the KURENAI block"; else warn "/etc/default/grub has no KURENAI block (not installed?)"; fi
+  if [ -f "$GRUBCFG" ]; then
+    grep -q 'themes/kurenai/theme.txt' "$GRUBCFG" && ok "grub.cfg points at the theme" || warn "grub.cfg does not mention the theme: regenerate it (sudo grub-mkconfig -o /boot/grub/grub.cfg)"
+    local n; n="$(grep -c 'loadfont .*themes/kurenai/.*\.pf2' "$GRUBCFG")"; [ "$n" -ge 3 ] && ok "grub.cfg loads the theme fonts ($n)" || warn "grub.cfg loads $n theme fonts (expected 3+): text would fall back to GRUB's default font"
+    local c; c="$(grep -c -- '--class kurenai-' "$GRUBCFG")"
+    if [ "$c" -ge 1 ]; then ok "icon classes present on $c entries"; else warn "no icon classes in grub.cfg: the lts / advanced / UEFI entries have no icon (sudo kurenai-grub classes --apply)"; fi
+    classes_filter < "$GRUBCFG" | cmp -s - "$GRUBCFG" || warn "some entries could take an icon class that they do not have yet (grub.cfg was regenerated since?)"
+  else warn "$GRUBCFG not found"; fi
+  if command -v systemctl >/dev/null 2>&1 && [ -z "$ROOT" ]; then systemctl is-active --quiet kurenai-grub-classes.path && ok "auto re-apply is on" || say "  --    auto re-apply is off (sudo kurenai-grub auto on)"; fi
+  [ -f "$STATE/last-backup" ] && ok "last backup: $STATE/*.$(cat "$STATE/last-backup")" || say "  --    no backups yet"
+}
+
+case "${1:-}" in
+  status) cmd_status ;;
+  install) shift; cmd_install "$@" ;;
+  uninstall) shift; cmd_uninstall "$@" ;;
+  classes) shift; cmd_classes "${1:---apply}" "${2:-}" ;;
+  auto) shift; cmd_auto "$@" ;;
+  ""|-h|--help|help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (try: kurenai-grub help)" ;;
+esac

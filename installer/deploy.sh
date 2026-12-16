@@ -100,6 +100,8 @@ install -m 0755 "$SRC/bin/kurenai-clip" "$BIN/kurenai-clip"          # clipboard
 install -m 0755 "$SRC/bin/kurenai-session" "$BIN/kurenai-session"      # log out / restart / shut down, closing apps first (the KURENAI exit screen, or hyprshutdown)
 install -m 0755 "$SRC/bin/kurenai-exit" "$BIN/kurenai-exit"            # the engine behind the KURENAI exit screen (asks windows to close, waits, then leaves)
 install -m 0755 "$SRC/bin/kurenai-sysmon" "$BIN/kurenai-sysmon"      # read-only snapshot for the system monitor
+install -m 0755 "$SRC/fastfetch/kurenai-fastfetch" "$BIN/kurenai-fastfetch"   # installs the fastfetch look (only when you ask: kurenai-fastfetch install)
+rm -rf "$STATE/fastfetch"; mkdir -p "$STATE/fastfetch"; cp "$SRC/fastfetch/config.jsonc" "$SRC/fastfetch/kurenai-logo.txt" "$STATE/fastfetch/"   # its files; ~/.config/fastfetch is not touched here
 install -m 0755 "$SRC/bin/kurenai-icons" "$BIN/kurenai-icons"          # finds icon files in every installed theme (launcher icons Qt cannot find)
 install -m 0755 "$SRC/bin/kurenai-cursor-build" "$BIN/kurenai-cursor-build"   # builds the cursor theme (Xcursor + hyprcursor) from SVGs
 # the finished Sumi cursor theme, default colours, both formats. It is only COPIED to ~/.local/share/icons/Kurenai when you run
