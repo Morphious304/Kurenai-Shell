@@ -11,7 +11,11 @@ ShellRoot {
         implicitWidth: 960
         implicitHeight: 600
         color: CameraColors.bg
-        onVisibleChanged: if (!visible) Qt.quit()
+        onVisibleChanged: {
+            if (visible) return;
+            if (app.recording) { app.quitting = true; recorder.stop(); }   // finish the file first
+            else Qt.quit();
+        }
 
         Item {
             id: app
@@ -27,6 +31,21 @@ ShellRoot {
             property var base: ({})        // its settings before the app opened (used by Minimal)
             property var proValues: ({})
             property var sent: ({})
+            property var savedPro: ({})    // Pro values from the last session
+            property bool ready: false     // true once the camera's controls are read
+            property bool video: false
+            property bool useMic: true
+            property bool quitting: false
+            property bool videoMirrored: true
+            property string lastVideo: Quickshell.env("KCAM_LASTVIDEO") || ""
+            readonly property bool recording: recorder.recorderState !== MediaRecorder.StoppedState
+            readonly property var micDevice: {
+                const list = devices.audioInputs;
+                for (let i = 0; i < list.length; i++)
+                    if (!list[i].description.startsWith("Monitor of")) return list[i];   // not desktop audio
+                return null;
+            }
+            readonly property string micLabel: !micDevice ? "No microphone" : useMic ? "Mic on" : "Mic off"
             readonly property var values: proMode ? proValues : base
             property bool mirror: true
             property bool saving: false
@@ -43,7 +62,8 @@ ShellRoot {
             function say(t) { note = t; noteTimer.restart(); }
             function fileUrl(p) { return p ? "file://" + encodeURI(p).replace(/#/g, "%23") : ""; }
             function save() {
-                store.setText(JSON.stringify({ follow: CameraColors.follow, timer: timerSeconds, lowLight: lowLight, mirror: mirror, grid: grid, histogram: histogram }));
+                store.setText(JSON.stringify({ follow: CameraColors.follow, timer: timerSeconds, lowLight: lowLight, mirror: mirror, grid: grid, histogram: histogram,
+                                               mic: useMic, proMode: proMode, pro: ready ? proValues : savedPro }));
             }
             function loadControls(listing) {
                 const found = {}, now = {};
@@ -60,18 +80,21 @@ ShellRoot {
                     const kv = line.split("=");
                     if (kv.length === 2) now[kv[0]] = Number(kv[1]);
                 }
-                ctrls = found; base = now; proValues = Object.assign({}, now);
+                const mine = Object.assign({}, now);
+                for (const n in savedPro)
+                    if (found[n]) mine[n] = Math.max(found[n].min, Math.min(found[n].max, savedPro[n]));
+                ctrls = found; base = now; proValues = mine; ready = true;
                 sync();
             }
             function setControl(name, value) {
                 proValues = Object.assign({}, proValues, { [name]: value });
-                sync();
+                sync(); saveSoon.restart();
             }
             function resetControls() {
                 const d = {};
                 for (const n in ctrls) d[n] = ctrls[n].def;
                 proValues = d;
-                sync();
+                sync(); save();
             }
             function sync() { flush.start(); }     // groups quick slider movements into one write
             function write() {
@@ -94,7 +117,37 @@ ShellRoot {
             }
             function toggleLowLight() { lowLight = !lowLight; sync(); save(); }
             function cycleTimer() { timerSeconds = timerSeconds === 0 ? 3 : timerSeconds === 3 ? 10 : 0; save(); }
-            function toggleMode() { proMode = !proMode; sync(); }
+            function toggleMode() { proMode = !proMode; sync(); save(); }
+            function toggleMic() {
+                if (recording) return say("Stop recording to change the microphone");
+                if (!micDevice) return say("No microphone found: video records silently");
+                useMic = !useMic; save();
+            }
+            function setVideo(on) {
+                if (recording) return say("Stop recording first");
+                countdown = 0; video = on;
+            }
+            function clock(ms) {
+                const t = Math.floor(ms / 1000);
+                return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+            }
+            function startRecording() {
+                if (flipper.running) return say("Still mirroring the last clip");
+                videoMirrored = mirror;
+                const name = "KV_" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss") + ".mp4";
+                recorder.outputLocation = fileUrl(Quickshell.env("KCAM_VIDEOS") + "/" + name);
+                recorder.record();
+            }
+            function clipFinished() {
+                const path = decodeURIComponent(recorder.actualLocation.toString().replace("file://", ""));
+                if (!path) return;
+                lastVideo = path;
+                if (!videoMirrored) return say("Video saved");
+                say("Mirroring video, keep the app open");
+                flipper.command = ["bash", Quickshell.env("KCAM_DIR") + "/kcam-save.sh", "video", path];
+                flipper.running = true;
+            }
+            function fire() { if (video) startRecording(); else shoot(); }
             function start() {
                 const list = devices.videoInputs;
                 for (let i = 0; i < list.length; i++)
@@ -109,9 +162,10 @@ ShellRoot {
                         }
             }
             function press() {
-                if (!hasCamera) return say("No camera to take a photo with");
+                if (!hasCamera) return say("No camera found");
+                if (recording) return recorder.stop();
                 if (countdown > 0) { countdown = 0; return say("Timer cancelled"); }
-                if (timerSeconds > 0) countdown = timerSeconds; else shoot();
+                if (timerSeconds > 0) countdown = timerSeconds; else fire();
             }
             function shoot() {
                 if (saving || !capture.readyForCapture) return say("Camera is not ready yet");
@@ -149,11 +203,22 @@ ShellRoot {
                     mirror = s.mirror !== false;
                     grid = s.grid !== false;
                     histogram = s.histogram !== false;
+                    useMic = s.mic !== false;
+                    proMode = s.proMode === true;
+                    savedPro = s.pro || {};
                 } catch (e) {}   // first launch: keep the defaults
                 startDelay.start();
             }
 
             MediaDevices { id: devices }
+            AudioInput { id: microphone }
+            onMicDeviceChanged: if (micDevice) microphone.device = micDevice
+            Timer { id: quitLater; interval: 1500; onTriggered: Qt.quit() }
+            Timer { id: saveSoon; interval: 400; onTriggered: app.save() }
+            Process {
+                id: flipper
+                onExited: code => app.say(code === 0 ? "Video saved" : "Video saved, but could not mirror it")
+            }
             Process {
                 id: saver
                 onExited: code => {
@@ -175,6 +240,16 @@ ShellRoot {
                 }
             }
             CaptureSession {
+                audioInput: app.useMic && app.micDevice ? microphone : null
+                recorder: MediaRecorder {
+                    id: recorder
+                    mediaFormat { fileFormat: MediaFormat.MPEG4; videoCodec: MediaFormat.H264; audioCodec: MediaFormat.AAC }
+                    quality: MediaRecorder.HighQuality
+                    onRecorderStateChanged: if (recorderState === MediaRecorder.StoppedState) {
+                        if (app.quitting) quitLater.start(); else app.clipFinished();
+                    }
+                    onErrorOccurred: (error, message) => app.say("Recording: " + message)
+                }
                 camera: Camera { id: camera; onErrorOccurred: (error, message) => app.say("Camera: " + message) }
                 imageCapture: ImageCapture {
                     id: capture
@@ -199,7 +274,7 @@ ShellRoot {
             }
             Process { id: writer; onExited: code => { if (code !== 0) app.say("The camera refused a setting"); } }
             Timer { interval: 2000; running: true; repeat: true; onTriggered: { app.fps = Math.round(app.frames / 2); app.frames = 0; } }
-            Timer { interval: 1000; repeat: true; running: app.countdown > 0; onTriggered: if (--app.countdown === 0) app.shoot() }
+            Timer { interval: 1000; repeat: true; running: app.countdown > 0; onTriggered: if (--app.countdown === 0) app.fire() }
             Timer { id: noteTimer; interval: 2500; onTriggered: app.note = "" }
 
             Item {
@@ -243,6 +318,12 @@ ShellRoot {
                         Rectangle { required property int index; y: parent.height * (index + 1) / 3; height: 1; width: parent.width; color: "#60F4E8BE" }
                     }
                 }
+                Chip {
+                    anchors.horizontalCenter: parent.horizontalCenter; y: 12
+                    visible: app.recording
+                    label: (recorder.recorderState === MediaRecorder.PausedState ? "Paused " : "● Recording ") + app.clock(recorder.duration)
+                           + (app.useMic && app.micDevice ? ", with sound" : ", no sound")
+                }
                 Histogram { x: 12; y: 12; source: out; visible: app.proMode && app.histogram && app.hasCamera && !app.reviewing }
                 Txt {
                     anchors.centerIn: parent
@@ -265,7 +346,7 @@ ShellRoot {
                 Flow {
                     x: 12; y: 12; spacing: 8
                     width: parent.width - 190
-                    visible: !app.proMode
+                    visible: !app.proMode && !app.recording
                     Chip {
                         label: app.timerSeconds ? "Timer " + app.timerSeconds + " s" : "Timer off"
                         onClicked: { app.cycleTimer(); }
@@ -278,6 +359,7 @@ ShellRoot {
                         label: app.mirror ? "Mirror on" : "Mirror off"
                         onClicked: { app.mirror = !app.mirror; app.save(); }
                     }
+                    Chip { visible: app.video; label: app.micLabel; onClicked: app.toggleMic() }
                     Chip {
                         label: CameraColors.follow ? "Wallpaper colours on" : "Wallpaper colours off"
                         onClicked: { CameraColors.follow = !CameraColors.follow; app.save(); }
@@ -296,8 +378,9 @@ ShellRoot {
                     x: (parent.width - width) / 2
                     y: parent.height - height - (app.proMode ? 0 : 16)
                     spacing: app.proMode ? 8 : 32
-                    Rectangle {
-                        width: app.proMode ? 52 : 116; height: 68; color: "transparent"
+                    Item {
+                        width: app.proMode ? 52 : 116; height: 68
+                        visible: !app.recording
                         Rectangle {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             width: 52; height: 52; radius: Theme.rMd
@@ -305,28 +388,52 @@ ShellRoot {
                             border { width: 1; color: CameraColors.text }
                             Image {
                                 anchors { fill: parent; margins: 2 }
+                                visible: !app.video
                                 source: app.fileUrl(app.lastPhoto)
                                 sourceSize.width: 104
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                             }
+                            Txt { anchors.centerIn: parent; visible: app.video; text: "▶" }
                             TapHandler { onTapped: {
+                                if (app.video)
+                                    return app.lastVideo ? Quickshell.execDetached(["xdg-open", app.lastVideo]) : app.say("No videos yet");
                                 if (!shots.count) return app.say("No photos yet");
                                 app.countdown = 0; review.index = 0; app.reviewing = true;
                             } }
                         }
                     }
+                    Chip {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: app.recording
+                        label: recorder.recorderState === MediaRecorder.PausedState ? "Resume" : "Pause"
+                        onClicked: recorder.recorderState === MediaRecorder.PausedState ? recorder.record() : recorder.pause()
+                    }
                     Rectangle {
                         width: 68; height: 68; radius: 34
-                        color: CameraColors.accent
+                        color: app.video ? "transparent" : CameraColors.accent
                         border { width: 4; color: CameraColors.text }
                         scale: shot.pressed ? 0.92 : 1
+                        Rectangle {   // record dot, or stop square while recording
+                            anchors.centerIn: parent
+                            visible: app.video
+                            width: app.recording ? 26 : 50; height: width
+                            radius: app.recording ? 6 : 25
+                            color: CameraColors.accent
+                        }
                         TapHandler { id: shot; onTapped: app.press() }
+                    }
+                    Chip {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: app.recording
+                        label: "Snapshot"
+                        onClicked: app.shoot()
                     }
                     Row {
                         spacing: 4; anchors.verticalCenter: parent.verticalCenter
-                        Chip { label: "Photo"; on: true }
-                        Chip { label: "Video"; dim: true; onClicked: app.say("Video arrives in stage 4") }
+                        visible: !app.recording
+                        Chip { label: "Photo"; on: !app.video; onClicked: app.setVideo(false) }
+                        Chip { label: "Video"; on: app.video; onClicked: app.setVideo(true) }
                     }
                 }
             }
