@@ -20,6 +20,14 @@ ShellRoot {
 
             property int timerSeconds: 0
             property bool lowLight: false
+            property bool proMode: false
+            property bool grid: true
+            property bool histogram: true
+            property var ctrls: ({})       // what the camera has: ranges and defaults
+            property var base: ({})        // its settings before the app opened (used by Minimal)
+            property var proValues: ({})
+            property var sent: ({})
+            readonly property var values: proMode ? proValues : base
             property bool mirror: true
             property bool saving: false
             property bool reviewing: false
@@ -35,11 +43,58 @@ ShellRoot {
             function say(t) { note = t; noteTimer.restart(); }
             function fileUrl(p) { return p ? "file://" + encodeURI(p).replace(/#/g, "%23") : ""; }
             function save() {
-                store.setText(JSON.stringify({ follow: CameraColors.follow, timer: timerSeconds, lowLight: lowLight, mirror: mirror }));
+                store.setText(JSON.stringify({ follow: CameraColors.follow, timer: timerSeconds, lowLight: lowLight, mirror: mirror, grid: grid, histogram: histogram }));
             }
-            function applyFrameRate() {
-                Quickshell.execDetached(["v4l2-ctl", "-d", dev, "--set-ctrl=exposure_dynamic_framerate=" + (lowLight ? 1 : 0)]);
+            function loadControls(listing) {
+                const found = {}, now = {};
+                for (const line of listing.split("\n")) {
+                    const m = line.match(/^\s*(\w+)\s+0x[0-9a-f]+\s+\((int|bool|menu)\)\s*:(.*)$/);
+                    if (!m) continue;
+                    const p = {};
+                    const pairs = /(\w+)=(-?\d+)/g;
+                    for (let pair; (pair = pairs.exec(m[3]));) p[pair[1]] = Number(pair[2]);
+                    found[m[1]] = { min: p.min ?? 0, max: p.max ?? 1, step: p.step || 1, def: p.default ?? 0 };
+                    now[m[1]] = p.value ?? 0;
+                }
+                for (const line of saved.text().split("\n")) {      // the launcher's copy of the originals
+                    const kv = line.split("=");
+                    if (kv.length === 2) now[kv[0]] = Number(kv[1]);
+                }
+                ctrls = found; base = now; proValues = Object.assign({}, now);
+                sync();
             }
+            function setControl(name, value) {
+                proValues = Object.assign({}, proValues, { [name]: value });
+                sync();
+            }
+            function resetControls() {
+                const d = {};
+                for (const n in ctrls) d[n] = ctrls[n].def;
+                proValues = d;
+                sync();
+            }
+            function sync() { flush.start(); }     // groups quick slider movements into one write
+            function write() {
+                if (writer.running) return flush.start();
+                const want = Object.assign({}, values);
+                if (ctrls.exposure_dynamic_framerate) want.exposure_dynamic_framerate = lowLight ? 1 : 0;
+                const changed = n => want[n] !== sent[n];
+                const out = [];
+                for (const n in ctrls) {
+                    if (n === "exposure_time_absolute") {
+                        if (want.auto_exposure === 1 && (changed(n) || changed("auto_exposure"))) out.push(n + "=" + want[n]);
+                    } else if (n === "white_balance_temperature") {
+                        if (want.white_balance_automatic === 0 && (changed(n) || changed("white_balance_automatic"))) out.push(n + "=" + want[n]);
+                    } else if (changed(n)) out.push(n + "=" + want[n]);
+                }
+                sent = want;
+                if (!out.length) return;
+                writer.command = ["bash", Quickshell.env("KCAM_DIR") + "/kcam-ctl.sh", "set", dev].concat(out);
+                writer.running = true;
+            }
+            function toggleLowLight() { lowLight = !lowLight; sync(); save(); }
+            function cycleTimer() { timerSeconds = timerSeconds === 0 ? 3 : timerSeconds === 3 ? 10 : 0; save(); }
+            function toggleMode() { proMode = !proMode; sync(); }
             function start() {
                 const list = devices.videoInputs;
                 for (let i = 0; i < list.length; i++)
@@ -80,6 +135,7 @@ ShellRoot {
                     return;
                 }
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return) { press(); event.accepted = true; }
+                else if (event.key === Qt.Key_P) toggleMode();
                 else if (event.key === Qt.Key_Escape && countdown > 0) { countdown = 0; say("Timer cancelled"); }
             }
 
@@ -91,6 +147,8 @@ ShellRoot {
                     timerSeconds = s.timer || 0;
                     lowLight = s.lowLight === true;
                     mirror = s.mirror !== false;
+                    grid = s.grid !== false;
+                    histogram = s.histogram !== false;
                 } catch (e) {}   // first launch: keep the defaults
                 startDelay.start();
             }
@@ -131,7 +189,15 @@ ShellRoot {
             }
             Connections { target: out.videoSink; function onVideoFrameChanged() { app.frames++; } }
             Timer { id: startDelay; interval: 500; onTriggered: app.start() }
-            Timer { id: settle; interval: 1000; onTriggered: app.applyFrameRate() }
+            Timer { id: settle; interval: 1000; onTriggered: lister.running = true }
+            Timer { id: flush; interval: 60; onTriggered: app.write() }
+            FileView { id: saved; path: Quickshell.env("KCAM_STATE"); blockLoading: true; printErrors: false }
+            Process {
+                id: lister
+                command: ["v4l2-ctl", "-d", app.dev, "--list-ctrls"]
+                stdout: StdioCollector { onStreamFinished: app.loadControls(text) }
+            }
+            Process { id: writer; onExited: code => { if (code !== 0) app.say("The camera refused a setting"); } }
             Timer { interval: 2000; running: true; repeat: true; onTriggered: { app.fps = Math.round(app.frames / 2); app.frames = 0; } }
             Timer { interval: 1000; repeat: true; running: app.countdown > 0; onTriggered: if (--app.countdown === 0) app.shoot() }
             Timer { id: noteTimer; interval: 2500; onTriggered: app.note = "" }
@@ -154,7 +220,8 @@ ShellRoot {
             Rectangle {
                 id: stage
                 visible: !app.reviewing   // the camera keeps running underneath
-                anchors { top: bar.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; topMargin: 0 }
+                anchors { top: bar.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; topMargin: 0
+                          rightMargin: app.proMode ? 316 : 8 }
                 radius: Theme.rLg
                 color: CameraColors.surface
 
@@ -164,6 +231,19 @@ ShellRoot {
                     // Mirror flips the preview here and the saved photo in kcam-save.sh
                     transform: Scale { origin.x: out.width / 2; xScale: app.mirror ? -1 : 1 }
                 }
+                Item {   // rule of thirds, over the picture only
+                    x: out.contentRect.x; y: out.contentRect.y; width: out.contentRect.width; height: out.contentRect.height
+                    visible: app.proMode && app.grid && app.hasCamera
+                    Repeater {
+                        model: 2
+                        Rectangle { required property int index; x: parent.width * (index + 1) / 3; width: 1; height: parent.height; color: "#60F4E8BE" }
+                    }
+                    Repeater {
+                        model: 2
+                        Rectangle { required property int index; y: parent.height * (index + 1) / 3; height: 1; width: parent.width; color: "#60F4E8BE" }
+                    }
+                }
+                Histogram { x: 12; y: 12; source: out; visible: app.proMode && app.histogram && app.hasCamera && !app.reviewing }
                 Txt {
                     anchors.centerIn: parent
                     visible: !app.hasCamera
@@ -185,13 +265,14 @@ ShellRoot {
                 Flow {
                     x: 12; y: 12; spacing: 8
                     width: parent.width - 190
+                    visible: !app.proMode
                     Chip {
                         label: app.timerSeconds ? "Timer " + app.timerSeconds + " s" : "Timer off"
-                        onClicked: { app.timerSeconds = app.timerSeconds === 0 ? 3 : app.timerSeconds === 3 ? 10 : 0; app.save(); }
+                        onClicked: { app.cycleTimer(); }
                     }
                     Chip {
                         label: app.lowLight ? "Low light on" : "Low light off"
-                        onClicked: { app.lowLight = !app.lowLight; app.applyFrameRate(); app.save(); }
+                        onClicked: { app.toggleLowLight(); }
                     }
                     Chip {
                         label: app.mirror ? "Mirror on" : "Mirror off"
@@ -203,16 +284,20 @@ ShellRoot {
                     }
                 }
                 Row {
-                    anchors { right: parent.right; top: parent.top; margins: 12 }
+                    parent: app.proMode ? proPanel.segSlot : stage
+                    x: app.proMode ? 0 : parent.width - width - 12
+                    y: app.proMode ? 0 : 12
                     spacing: 4
-                    Chip { label: "Minimal"; on: true }
-                    Chip { label: "Pro"; dim: true; onClicked: app.say("Pro arrives in stage 3") }
+                    Chip { label: "Minimal"; on: !app.proMode; onClicked: if (app.proMode) app.toggleMode() }
+                    Chip { label: "Pro"; on: app.proMode; onClicked: if (!app.proMode) app.toggleMode() }
                 }
                 Row {
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 16 }
-                    spacing: 32
+                    parent: app.proMode ? proPanel.dockSlot : stage
+                    x: (parent.width - width) / 2
+                    y: parent.height - height - (app.proMode ? 0 : 16)
+                    spacing: app.proMode ? 8 : 32
                     Rectangle {
-                        width: 116; height: 68; color: "transparent"
+                        width: app.proMode ? 52 : 116; height: 68; color: "transparent"
                         Rectangle {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             width: 52; height: 52; radius: Theme.rMd
@@ -245,9 +330,16 @@ ShellRoot {
                     }
                 }
             }
+            ProPanel {
+                id: proPanel
+                app: app
+                width: 300
+                anchors { top: bar.bottom; bottom: parent.bottom; right: parent.right; rightMargin: 8; bottomMargin: 8 }
+                visible: app.proMode && !app.reviewing
+            }
             Review {
                 id: review
-                anchors.fill: stage
+                anchors { fill: parent; margins: 8; topMargin: bar.height }
                 visible: app.reviewing
                 photos: shots
                 onBack: app.reviewing = false

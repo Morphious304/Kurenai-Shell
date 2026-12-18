@@ -3,3 +3,6 @@ singleton CameraColors 1.0 CameraColors.qml
 Txt 1.0 Txt.qml
 Chip 1.0 Chip.qml
 Review 1.0 Review.qml
+CamSlider 1.0 CamSlider.qml
+Histogram 1.0 Histogram.qml
+ProPanel 1.0 ProPanel.qml

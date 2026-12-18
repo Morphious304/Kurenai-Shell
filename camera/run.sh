@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kurenai Camera, stage 2 (Minimal photo and review). Run from this folder; installs nothing.
+# Kurenai Camera, stage 3 (Minimal, Pro and review). Run from this folder; installs nothing.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 command -v qs >/dev/null || { echo "Quickshell (qs) is not installed"; exit 1; }
 export KCAM_DEV="${KCAM_DEV:-/dev/video0}"
@@ -12,11 +12,9 @@ mkdir -p "$KCAM_STAGE"
 command -v wl-copy >/dev/null && export KCAM_COPY=1
 command -v jpegtran >/dev/null || echo "jpegtran (libjpeg-turbo) is missing: photos cannot be mirrored"
 
-# remember the one camera setting the app changes, and put it back on exit
-state="${XDG_RUNTIME_DIR:-/tmp}/kurenai-camera.saved"
-ctl=exposure_dynamic_framerate
-[ -s "$state" ] || v4l2-ctl -d "$KCAM_DEV" --get-ctrl=$ctl 2>/dev/null | awk '{print $2}' > "$state"
-restore() { [ -s "$state" ] && v4l2-ctl -d "$KCAM_DEV" --set-ctrl=$ctl="$(cat "$state")" && rm -f "$state"; }
-trap restore EXIT
+# remember every camera setting, and put them all back on exit
+export KCAM_STATE="${XDG_RUNTIME_DIR:-/tmp}/kurenai-camera.controls"
+bash ./kcam-ctl.sh save "$KCAM_DEV"
+trap 'bash ./kcam-ctl.sh restore "$KCAM_DEV"' EXIT
 
 qs -p "$PWD"
