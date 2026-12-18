@@ -13,7 +13,9 @@ ShellRoot {
         color: CameraColors.bg
         onVisibleChanged: {
             if (visible) return;
-            if (app.recording) { app.quitting = true; recorder.stop(); }   // finish the file first
+            // never leave a clip half-written: stop, finish it, then quit
+            if (app.recording) { app.quitting = true; visible = true; recorder.stop(); }
+            else if (flipper.running) { app.quitting = true; visible = true; }
             else Qt.quit();
         }
 
@@ -141,11 +143,10 @@ ShellRoot {
             }
             function clipFinished() {
                 const path = decodeURIComponent(recorder.actualLocation.toString().replace("file://", ""));
-                if (!path) return;
+                if (!path) { if (quitting) Qt.quit(); return; }
                 lastVideo = path;
-                if (!videoMirrored) return say("Video saved");
-                say("Mirroring video, keep the app open");
-                flipper.command = ["bash", Quickshell.env("KCAM_DIR") + "/kcam-save.sh", "video", path];
+                say("Finishing video, keep the app open");
+                flipper.command = ["bash", Quickshell.env("KCAM_DIR") + "/kcam-save.sh", "video", path, videoMirrored ? "1" : "0"];
                 flipper.running = true;
             }
             function fire() { if (video) startRecording(); else shoot(); }
@@ -219,11 +220,13 @@ ShellRoot {
                 interval: 3000; running: app.recording && !app.quitting
                 onTriggered: if (recorder.duration === 0) app.say("Recording is not producing video. See the terminal")
             }
-            Timer { id: quitLater; interval: 1500; onTriggered: Qt.quit() }
             Timer { id: saveSoon; interval: 400; onTriggered: app.save() }
             Process {
                 id: flipper
-                onExited: code => app.say(code === 0 ? "Video saved" : "Video saved, but could not mirror it")
+                onExited: code => {
+                    app.say(code === 0 ? "Video saved" : "Video saved, but could not be finished");
+                    if (app.quitting) Qt.quit();
+                }
             }
             Process {
                 id: saver
@@ -252,7 +255,7 @@ ShellRoot {
                     mediaFormat { fileFormat: MediaFormat.MPEG4; videoCodec: MediaFormat.VideoCodec.H264; audioCodec: MediaFormat.AudioCodec.AAC }
                     quality: MediaRecorder.HighQuality
                     onRecorderStateChanged: if (recorderState === MediaRecorder.StoppedState) {
-                        if (app.quitting) quitLater.start(); else app.clipFinished();
+                        app.clipFinished();
                     }
                     onErrorOccurred: (error, message) => app.say("Recording: " + message)
                 }
