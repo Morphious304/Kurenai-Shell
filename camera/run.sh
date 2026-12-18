@@ -21,4 +21,8 @@ export KCAM_STATE="${XDG_RUNTIME_DIR:-/tmp}/kurenai-camera.controls"
 bash ./kcam-ctl.sh save "$KCAM_DEV"
 trap 'bash ./kcam-ctl.sh restore "$KCAM_DEV"' EXIT
 
+# Qt picks the NVIDIA hardware encoder for recording and it rejects this camera's frames
+# (hevc_nvenc: "Invalid input pixel format"). An empty list means software encoding.
+export QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=
+
 qs -p "$PWD"

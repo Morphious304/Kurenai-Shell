@@ -36,6 +36,7 @@ ShellRoot {
             property bool video: false
             property bool useMic: true
             property bool quitting: false
+            property bool tried: false     // the camera search has run, so "no camera" is now true
             property bool videoMirrored: true
             property string lastVideo: Quickshell.env("KCAM_LASTVIDEO") || ""
             readonly property bool recording: recorder.recorderState !== MediaRecorder.StoppedState
@@ -149,6 +150,7 @@ ShellRoot {
             }
             function fire() { if (video) startRecording(); else shoot(); }
             function start() {
+                tried = true;
                 const list = devices.videoInputs;
                 for (let i = 0; i < list.length; i++)
                     for (const f of list[i].videoFormats)
@@ -213,6 +215,10 @@ ShellRoot {
             MediaDevices { id: devices }
             AudioInput { id: microphone }
             onMicDeviceChanged: if (micDevice) microphone.device = micDevice
+            Timer {   // a recording whose clock never moves is not recording
+                interval: 3000; running: app.recording && !app.quitting
+                onTriggered: if (recorder.duration === 0) app.say("Recording is not producing video. See the terminal")
+            }
             Timer { id: quitLater; interval: 1500; onTriggered: Qt.quit() }
             Timer { id: saveSoon; interval: 400; onTriggered: app.save() }
             Process {
@@ -243,7 +249,7 @@ ShellRoot {
                 audioInput: app.useMic && app.micDevice ? microphone : null
                 recorder: MediaRecorder {
                     id: recorder
-                    mediaFormat { fileFormat: MediaFormat.MPEG4; videoCodec: MediaFormat.H264; audioCodec: MediaFormat.AAC }
+                    mediaFormat { fileFormat: MediaFormat.MPEG4; videoCodec: MediaFormat.VideoCodec.H264; audioCodec: MediaFormat.AudioCodec.AAC }
                     quality: MediaRecorder.HighQuality
                     onRecorderStateChanged: if (recorderState === MediaRecorder.StoppedState) {
                         if (app.quitting) quitLater.start(); else app.clipFinished();
@@ -327,7 +333,7 @@ ShellRoot {
                 Histogram { x: 12; y: 12; source: out; visible: app.proMode && app.histogram && app.hasCamera && !app.reviewing }
                 Txt {
                     anchors.centerIn: parent
-                    visible: !app.hasCamera
+                    visible: app.tried && !app.hasCamera
                     text: "No 720p camera found. Close other camera apps, then reopen."
                 }
                 Txt {
