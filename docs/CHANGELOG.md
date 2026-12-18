@@ -4,6 +4,13 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Glass: four designs (Shizuku, Kiri, Sumi, Urushi)
+- New: `hypr/kurenai-glass-designs.lua` registers four hyprglass presets: **Shizuku** (liquid glass), **Kiri** (frosted glassmorphism), **Sumi** (smoked ink glass), **Urushi** (red lacquer). They only register: nothing changes until you pick one.
+- New: two knobs at the top of `kurenai-glass.lua`, `WINDOW_PRESET` (default `nil`, so windows keep `clear`) and `PANEL_PRESET` (default `"kurenai-panel"`). With the defaults the config the plugin receives is the same as before.
+- New: the installer and `kurenai-ctl` (backup list, syntax check, `glass-status`) know the new file. An edited `kurenai-glass.lua` is kept; the new one is saved as `.new`.
+- New: `hypr/src/glass_designs.py` generates the Lua file; `docs/GLASS.md` has a Designs section with pictures, a best-for table and text-contrast numbers.
+- Checked in a sandbox only: every key exists in the plugin's source, the Lua runs under a stub, the pictures come from the plugin's shaders in a headless browser over a stand-in scene. **Not run in a real Hyprland, not on a real wallpaper.** `PROFILE = "lite"` does not lighten these presets.
+
 ## Plymouth: the passphrase is a pill now, and it can match your wallpaper
 - Changed: the passphrase prompt is no longer a box that copies the GRUB terminal. It is a pill (design C): the prompt line centred above a capsule input with the round 紅 seal, one dot per typed character, and the hint or error line under it. The ring animation is untouched.
 - New: `kurenai-plymouth sync-colors` recolours the pill from your wallpaper palette (the matugen file the shell already uses; follows "keep my vermilion accent"), with `--dry-run`, `--reset` and `--from FILE`. Plymouth cannot read matugen at boot, so the colours are baked in and it needs root plus an initramfs rebuild; it does nothing when nothing changed, saves the old files first and rolls back if `mkinitcpio` fails. Never automatic.

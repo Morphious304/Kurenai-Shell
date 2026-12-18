@@ -427,6 +427,10 @@ cmd_glass_status() {
   echo "hyprglass (optional plugin, https://github.com/hyprnux/hyprglass)"
   echo "Config side"
   [ -f "$HYPR_DIR/kurenai-glass.lua" ] && ok "kurenai-glass.lua installed" || warn "kurenai-glass.lua not installed (re-run install.sh)"
+  if [ -f "$HYPR_DIR/kurenai-glass-designs.lua" ]; then
+    grep -q 'kurenai-glass-designs' "$HYPR_DIR/kurenai-glass.lua" 2>/dev/null && ok "glass designs installed and required (shizuku, kiri, sumi, urushi)" \
+      || warn "kurenai-glass-designs.lua is installed but your kurenai-glass.lua does not require it (see docs/GLASS.md, Designs)"
+  fi
   hook_active "$f" "$MARK_GLASS" && ok "glass hook active (loads and configures the plugin at every start)" || warn "glass hook off: nothing loads the plugin at start (kurenai-ctl enable-glass)"
   # things that load it a second time, or configure it a second time
   local dup; dup="$(grep -nE 'hyprpm[[:space:]]+reload|hl\.plugin\.load' "$f" "$HYPR_DIR"/*.lua 2>/dev/null | grep -v 'kurenai-glass.lua' | grep -vE '^[^:]*:[0-9]+:[[:space:]]*--' || true)"
@@ -2040,7 +2044,7 @@ move_aside() {
   local dest="$STATE/removed-$(stamp)"
   mkdir -p "$dest"
   local f
-  for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-lock.lua kurenai-hypr.lua kurenai-glass.lua kurenai-cursor.lua; do
+  for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-lock.lua kurenai-hypr.lua kurenai-glass.lua kurenai-glass-designs.lua kurenai-cursor.lua; do
     [ -e "$HYPR_DIR/$f" ] && mv "$HYPR_DIR/$f" "$dest/"
   done
   [ -d "$QS_DIR/kurenai" ] && mv "$QS_DIR/kurenai" "$dest/quickshell-kurenai"
@@ -2145,7 +2149,7 @@ cmd_validate() {
 
   echo "Lua syntax"
   if have luac; then
-    for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-hypr.lua kurenai-glass.lua kurenai-cursor.lua; do
+    for f in kurenai.lua kurenai-binds.lua kurenai-autostart.lua kurenai-hypr.lua kurenai-glass.lua kurenai-glass-designs.lua kurenai-cursor.lua; do
       [ -f "$HYPR_DIR/$f" ] && { luac -p "$HYPR_DIR/$f" 2>/dev/null && ok "$f parses" || bad "$f has a syntax error"; }
     done
   else warn "luac not installed; skipping syntax check (optional)"; fi

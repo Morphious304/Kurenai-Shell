@@ -63,6 +63,8 @@ Limits: a freeze later than 30 s after login is not caught (use `disable-glass` 
 - `PROFILE = "full"` or `"lite"`. Lite: no grain, no edge line, less bend, 2 blur passes, no glass on the shell (windows only). Use it on battery or if the GPU struggles.
 - `LOADER = "start"` (default) | `"none"` (you load it yourself, e.g. `hyprpm reload -n` by hand) | `"config"` (the old route, can stop Hyprland from starting).
 - `SO = "/path/to/hyprglass.so"`, only for `LOADER = "config"`.
+- `WINDOW_PRESET = nil` | `"shizuku"` | `"kiri"` | `"sumi"` | `"urushi"`: the preset windows get by default. `nil` keeps your `clear` preset, so nothing changes until you choose.
+- `PANEL_PRESET = "kurenai-panel"` (default) or one of the four designs: the preset the bar and the shell panels get.
 
 The file is yours to edit; the installer never overwrites an edited version 2 file (it saves the new one as `.new`).
 
@@ -73,6 +75,59 @@ The file is yours to edit; the installer never overwrites an edited version 2 fi
 - Glass off for `mpv` and for fullscreen windows.
 - The layers you had listed (`waybar`, `swaync`, `quickshell:bezel`, `debug-panel`) were the plugin README's examples and are not part of KURENAI; they are not in the module. Your old block is in the backup `kurenai-ctl enable-glass` makes.
 
+## Designs: Shizuku, Kiri, Sumi, Urushi
+
+![The four designs on a stand-in scene](img/glass-designs-sheet.jpg)
+
+`hypr/kurenai-glass-designs.lua` registers four presets. It only **registers** them: until you pick one (`WINDOW_PRESET`, `PANEL_PRESET`, or a window tag) the look is exactly what it was. It is loaded through `pcall`, so a mistake in it can cost you the designs and never the start. Colours in it are `0xRRGGBBAA` (alpha last); every key was checked against the plugin's option list.
+
+| Design | Look | Good for | Not for |
+|---|---|---|---|
+| **Shizuku** 雫 | Liquid glass: nearly sharp backdrop, a bent and colour-split rim, a bright corner reflection | notification cards, media and quick-settings cards (about 80 px tall or more, little text) | the 36 px bar (it would be all rim), long text |
+| **Kiri** 霧 | Frosted glassmorphism: heavy soft blur, milky bone tint, fine grain | launcher, clipboard, sysmon | anything where you want to see the wallpaper clearly |
+| **Sumi** 墨 | Smoked ink glass: dark, calm, a faint vermilion light on the focused window | terminal, editor, the bar | |
+| **Urushi** 漆 | Red lacquer: deep vermilion tint, strong edge reflection | notifications, power menu, accent cards | big windows you read for hours |
+
+![Shizuku's rim on a grid](img/glass-shizuku-lens.jpg)
+
+The lens only shows against a crisp backdrop, which is why Shizuku blurs so little (0.2). On a busy wallpaper it can look noisy; Kiri is the quiet choice.
+
+### Use them
+
+```lua
+-- in kurenai-glass.lua (the two knobs at the top)
+local WINDOW_PRESET = "sumi"       -- every window
+local PANEL_PRESET  = "kiri"       -- the bar and the shell panels
+
+-- or per window, with a tag (same mechanism as the mpv line in that file); put it after the presets are registered
+hl.window_rule({ match = { class = "kitty" }, tag = "+hyprglass_preset_sumi" })
+```
+
+A shell layer can get its own design: change the `preset =` of that name in the layer loop of `kurenai-glass.lua`. Edit the existing line; I have not checked what the plugin does when one namespace is listed twice.
+Apply without logging out: `kurenai-ctl glass-now`, then `hyprctl configerrors` (empty is good). Undo: set both knobs back (`nil` and `"kurenai-panel"`), or `kurenai-ctl disable-glass`.
+
+### Text on the glass
+
+Measured on the stand-in scene in the picture, with bone `#F4E8BE` text laid directly on the glass (WCAG contrast; 4.5 is the usual minimum for body text):
+
+| | window | card | notification |
+|---|---|---|---|
+| Shizuku | 13.2 | 8.9 | 5.2 |
+| Kiri | 9.2 | 5.6 | 3.6 |
+| Sumi | 14.5 | 12.8 | 11.0 |
+| Urushi | 11.3 | 7.2 | 4.9 |
+
+Those are the typical (median) values. Behind a bright spot (the 95th percentile of the same scene) Shizuku falls to 1.5-3.2, Kiri to 1.2-2.4 and Urushi to 1.8-4.0; Sumi stays above 5.8. Your wallpaper and the panels' own background decide the real numbers, so treat this as a ranking, not a promise: **Sumi is the safest for text, Kiri is the weakest.**
+
+### Things to know
+
+- A preset's own values win over your global `hg.config`, so `PROFILE = "lite"` does **not** make these four lighter. Their blur passes are fixed in the preset (Shizuku 1, the others 3). Keep `clear` on battery.
+- Panels only show glass where the shell is translucent: `kurenai-conf set glassOpacity 70`. Kitty needs `background_opacity` below 1 for the same reason.
+- Already edited `kurenai-glass.lua`? The installer keeps yours and saves the new one as `kurenai-glass.lua.new`. The designs file is copied if it is missing. Add the four knobs and the `pcall(function() require("kurenai-glass-designs")(hg) end)` block from the new file by hand; `kurenai-ctl glass-status` says if the designs are installed but not required.
+- `hypr/src/glass_designs.py` generates the Lua file (standard library only): change values there and run `python3 -I hypr/src/glass_designs.py`.
+
+**How the pictures were made, and what that does not prove.** They are not screenshots of Hyprland. The plugin's own shaders were run in a headless browser (WebGL2, software rendering) over a stand-in dusk scene, with the blur and sampling re-implemented to follow the plugin's source. The real plugin, your GPU and your wallpaper were not involved, so colours and blur strength on your machine will differ. The shader files themselves are not shipped here.
+
 ## Cost
 
 Blur and refraction run on the GPU every time something moves behind the glass. On a hybrid laptop Hyprland usually draws on the integrated GPU (check which one yours uses). If it gets warm or sluggish: `PROFILE = "lite"`, or `kurenai-ctl disable-glass`.
@@ -80,5 +135,7 @@ Blur and refraction run on the GPU every time something moves behind the glass. 
 ## Verified, and not
 
 Verified here: every key the module passes to the plugin exists in the plugin's source (checked against its option list, with a deliberate typo as a control); the module loads in the real Hyprland 0.57.0 Lua engine and `--verify-config` accepts it in all three loader modes and with the safety switch present; the start script, the stale-stamp trip, the SIGTERM and hard-kill cases, the hook, status, disable, reset and rollback behave in a throwaway home with a fake `hyprctl` and `hyprpm`; the upgrade from the first version replaces it and keeps a backup; the shell renders in a real Quickshell with the bar and cards translucent at 70% and unchanged at 100%.
+
+NOT verified for the four designs: loading them in a real Hyprland, how they look on a real wallpaper, GPU load, the lens on `contour` layers, and the plugin's `adaptive` text-colour options (not tried). Sandbox-checked only: the Lua parses and runs under a stub, the values match the preview, and the key names exist in the plugin source.
 
 NOT verified: the plugin itself was never run, because this sandbox has no GPU and Hyprland cannot start here. I have not reproduced your freeze. That loading during the config read is the cause is an inference from the plugin's documentation plus your observation that `hyprpm reload` works; it is not confirmed. If the new version also freezes, the safety net switches glass off at the next start and the log says how far it got: send me `kurenai-ctl glass-status` and the `journalctl` lines above. The look (tint, bevel, grain, blur numbers) is untuned.

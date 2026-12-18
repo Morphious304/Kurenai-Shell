@@ -38,7 +38,7 @@ cp "$SRC/hypr/kurenai.lua" "$CFG/hypr/kurenai.lua"
 # sha256 of the kurenai-binds.lua the PREVIOUS release shipped. If yours is byte-for-byte that file you never
 # edited it, so the new one can replace it (the backup above has your copy). Anything else is kept.
 PREV_BINDS_SHA="5340e92579ad81d698ac025ea3f78592d7176cbdf77cbf676dc82856490e7884 a6498c7f57a3c3ceab2e83b8c4a3f37caf4dec01a7f7c9c51fe578048ffdbdd8"   # the two earlier releases
-for f in kurenai-binds.lua kurenai-autostart.lua kurenai-lock.lua kurenai-glass.lua kurenai-cursor.lua; do
+for f in kurenai-binds.lua kurenai-autostart.lua kurenai-lock.lua kurenai-glass.lua kurenai-glass-designs.lua kurenai-cursor.lua; do
   if [ ! -e "$CFG/hypr/$f" ]; then
     cp "$SRC/hypr/$f" "$CFG/hypr/$f"
   elif ! cmp -s "$SRC/hypr/$f" "$CFG/hypr/$f"; then

@@ -21,6 +21,10 @@ local LOADER  = "start"   -- "start": load after Hyprland is ready (safe default
                           -- "config": hl.plugin.load while the config is read. Documented by the plugin, but it can stop
                           --           Hyprland from finishing its start. Only if you know why you want it.
 local SO      = nil       -- LOADER "config" only: full path to hyprglass.so, e.g. "/home/you/hyprglass/hyprglass.so"
+-- Optional designs from kurenai-glass-designs.lua (docs/GLASS.md, "Designs"): "shizuku", "kiri", "sumi", "urushi".
+-- nil / the defaults below keep the look exactly as it was before the designs existed.
+local WINDOW_PRESET = nil              -- the preset windows get by default. nil = "clear" (yours from before)
+local PANEL_PRESET  = "kurenai-panel"  -- the preset the bar and the shell panels get. Try "kiri" or "sumi" here.
 
 -- ---- 0. the safety switch -------------------------------------------------------------------------------------------
 -- kurenai-glass-start writes this file when the previous start with glass did not finish; `kurenai-ctl glass-reset` removes it.
@@ -83,7 +87,7 @@ local lite = (PROFILE == "lite")
 -- Colours are 0xRRGGBBAA (alpha LAST, unlike Hyprland's own 0xAARRGGBB). KURENAI: charcoal glass, bone-coloured edge light.
 hg.config({
   default_theme  = "dark",
-  default_preset = "clear",
+  default_preset = WINDOW_PRESET or "clear",
 
   tint_color = 0x24242438,                       -- charcoal #242424 at ~22% strength (raise the last two digits for more tint)
   brightness = 0.9,
@@ -134,11 +138,16 @@ hg.preset("kurenai-panel", {                       -- calmer than windows: text 
   dark = { brightness = 0.8 },
 })
 
+-- The four designs (shizuku, kiri, sumi, urushi). They only REGISTER presets; nothing uses one until you set
+-- WINDOW_PRESET / PANEL_PRESET above or tag a window. A problem inside that file costs you the designs, not the start.
+local okd, errd = pcall(function() require("kurenai-glass-designs")(hg) end)
+if not okd then print("[kurenai] glass designs not loaded: " .. tostring(errd)) end
+
 -- Layer namespaces are matched EXACTLY (they are the names the shell gives its surfaces; `hyprctl layers` lists them).
 -- Listing one switches glass on for it and OFF for every layer you do not list.
 if not lite then
   -- the bar is one full-width strip: glass where it is visible
-  hg.layer("kurenai-bar", { preset = "kurenai-panel", mask_mode = "alpha" })
+  hg.layer("kurenai-bar", { preset = PANEL_PRESET, mask_mode = "alpha" })
 
   -- panels live inside a full-screen transparent layer: "contour" gives the CARD its own edge, not the whole screen
   for _, ns in ipairs({
@@ -146,7 +155,7 @@ if not lite then
     "kurenai-clipboard", "kurenai-launcher", "kurenai-power", "kurenai-shortcuts", "kurenai-sysmon",
     "kurenai-notifications",
   }) do
-    hg.layer(ns, { preset = "kurenai-panel", mask_mode = "contour" })
+    hg.layer(ns, { preset = PANEL_PRESET, mask_mode = "contour" })
   end
 
   -- the volume / brightness pill is small and brief: no glass (saves a blur pass every time it appears)

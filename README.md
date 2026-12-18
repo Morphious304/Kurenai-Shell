@@ -90,7 +90,7 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 | **Wallpaper colours** | [matugen](https://github.com/InioX/matugen) recolours the shell, lock screen, Rofi and window borders from your wallpaper |
 | **App colours** | kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Pacsea, lazygit, Firefox, the cursor and the exit screen can follow the same palette, each one only when you attach it |
 | **Cursor** (optional) | The **Sumi** ink-brush cursor in **Xcursor and hyprcursor**, 21 shapes. It follows the wallpaper colours. `kurenai-ctl enable-cursor` |
-| **Glass** (optional, experimental) | Blur and edge light behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin |
+| **Glass** (optional, experimental) | Blur and edge light behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin, with four designs to pick from: Shizuku, Kiri, Sumi, Urushi |
 
 Everything optional degrades on its own: a missing tool hides or explains that one control instead of breaking the shell.
 
@@ -330,6 +330,12 @@ kurenai-conf set glassOpacity 72  # how see-through the panels are (100 = solid)
 > **switches glass off by itself on the next start**. `kurenai-ctl glass-reset` turns it back on. The plugin itself has not been run by the
 > assistant that wrote this module (there is no GPU in its sandbox). Read [docs/GLASS.md](docs/GLASS.md) first, which also has the
 > recovery steps from a TTY if your session ever hangs.
+
+Four optional designs come with it (liquid glass, frosted glassmorphism, smoked ink, red lacquer). Nothing changes until you pick one in `kurenai-glass.lua`:
+
+![The four glass designs, rendered on a stand-in scene (not a screenshot of Hyprland)](docs/img/glass-designs-sheet.jpg)
+
+See [Designs in docs/GLASS.md](docs/GLASS.md#designs-shizuku-kiri-sumi-urushi).
 
 ---
 
