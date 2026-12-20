@@ -4,6 +4,11 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Cursor links fixed again, one doc link
+- Fixed: the 68 alias links in `cursor/dist/Kurenai/cursors/` were absolute paths into one person's Downloads folder again (the repo was updated from an unpacked archive, which does not keep links as links). They are plain relative names again (`alias -> dnd-link`), so a fresh clone and the installer's `cp -a` of that folder give no dead links. To update a clone without this happening, pull a git bundle (`git pull FILE.bundle HEAD`) instead of unpacking an archive over it.
+- Fixed: the link to EXIT.md in TROUBLESHOOTING.md pointed at `docs/docs/EXIT.md`.
+- Checked in a sandbox only: all 68 links resolve to real files in the same folder, and the installer's copy of the cursor theme has no dead links in a throwaway home folder. **Not run on a real Hyprland.**
+
 ## Camera is part of the repo now, and the cursor links are portable
 - New: **the camera app** (optional). The app moved from `camera/` to `quickshell/kurenai-camera/` and its launcher from `camera/run.sh` to `bin/kurenai-camera`, which is where `kurenai-camera install` looks for them (before, it stopped with "run this from the KURENAI folder"). `docs/CAMERA.md` documents it.
 - New: `bash install.sh` (upgrade) refreshes the camera if it is already installed and never installs it by itself; `kurenai-ctl rollback` uninstalls it (the app is moved aside, photos, videos and settings stay). Its packages are listed under "Camera (optional app)" in the installer's Customize screen.

@@ -104,7 +104,7 @@ Last resort, ends your session and loses unsaved work: `pkill -x Hyprland`.
 - **I get Hyprland's plain teal screen, not the ink and seal one.** That is the fallback (`hyprshutdown`). `kurenai-session status` says why the KURENAI screen was not used, usually the shell not running or `kurenai-exit` not installed. Check `kurenai-conf get exitScreen` is `kurenai`.
 - **It sat on the exit screen.** An app is not closing: the small card at the bottom says which; answer its save window, or press **Force quit** (after 8 s, twice). **Cancel** (or `Esc`) gets you back to the desktop. After a real restart or shut down was started the screen stays until the session ends; if it does not, a **Close** button appears after 20 s.
 - **Restart or shut down logged me out but the computer stayed on.** Run `kurenai-conf set gracefulExit false` (back to the plain commands at once) and tell me what `kurenai-session status` and `journalctl -b -1 | tail -n 40` show.
-- **Black screen after logging out (NVIDIA, SDDM).** `exitVt`: [docs/EXIT.md](docs/EXIT.md), "A black screen after logging out". It needs a sudo rule only you can add.
+- **Black screen after logging out (NVIDIA, SDDM).** `exitVt`: [EXIT.md](EXIT.md), "A black screen after logging out". It needs a sudo rule only you can add.
 - **The fallback screen (hyprshutdown) has Hyprland's teal colours.** Attach the colours: `kurenai-ctl theme extra hyprtoolkit on`, then `kurenai-session test hyprshutdown`.
 
 ## Still stuck
