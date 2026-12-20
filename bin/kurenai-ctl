@@ -2065,6 +2065,9 @@ cmd_rollback() {
   cmd_disable_glass
   cmd_disable_cursor
   cmd_disable
+  # the optional camera: its own uninstall moves the app aside and removes its launcher and entry (photos and videos stay)
+  local cam; cam="$(prog_path kurenai-camera)"
+  if [ -x "$cam" ] && [ -f "$QS_DIR/kurenai-camera/shell.qml" ]; then "$cam" uninstall || true; fi
   move_aside
   reload_hypr
   echo "Rollback complete. Your Rofi, backups and personal files are untouched."

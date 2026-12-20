@@ -43,6 +43,11 @@ librsvg|librsvg|O|Cursor|0|1|-|cursor|librsvg|rsvg-convert, to recolour the Sumi
 xcursorgen|xorg-xcursorgen|O|Cursor|0|1|-|cursor|xorg-xcursorgen|xcursorgen, to recolour the Sumi cursor (Xcursor).
 hyprcursor|hyprcursor|O|Cursor|0|1|-|cursor|hyprcursor|hyprcursor-util, to recolour the Sumi cursor (hyprcursor).
 fastfetch-pkg|fastfetch|O|Fastfetch|0|0|-|fastfetch|fastfetch|The system summary that the fastfetch look themes.
+cam-qt|qt6-multimedia|O|Camera (optional app)|0|0|-|-|qt6-multimedia|Picture and recording for the camera app.
+cam-qt-ffmpeg|qt6-multimedia-ffmpeg|O|Camera (optional app)|0|0|-|-|qt6-multimedia-ffmpeg|The ffmpeg backend of qt6-multimedia that the camera app uses.
+cam-v4l|v4l-utils|O|Camera (optional app)|0|0|-|-|v4l-utils|v4l2-ctl, for the camera Pro mode (exposure, white balance, colour sliders).
+cam-ffmpeg|ffmpeg|O|Camera (optional app)|0|0|-|-|ffmpeg|Finishes recorded videos.
+cam-jpeg|libjpeg-turbo|O|Camera (optional app)|0|0|-|-|libjpeg-turbo|jpegtran: mirrors photos without re-compressing them.
 glass-git|git|O|Glass build tools|0|1|-|glass|git|hyprpm fetches the glass plugin with git.
 glass-cmake|cmake|O|Glass build tools|0|1|-|glass|cmake|hyprpm builds the glass plugin from source.
 glass-meson|meson|O|Glass build tools|0|1|-|glass|meson|hyprpm builds with meson.

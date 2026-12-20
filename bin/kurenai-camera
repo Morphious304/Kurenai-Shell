@@ -35,7 +35,10 @@ desktop_entry() {
 install_app() {
   local src="$HERE/../quickshell/kurenai-camera"
   [ -f "$src/shell.qml" ] || die "run this from the KURENAI folder: $src/shell.qml not found"
-  if [ -d "$APP" ]; then mkdir -p "$STATE/replaced-$(stamp)" && mv "$APP" "$STATE/replaced-$(stamp)/quickshell-kurenai-camera"; fi
+  if [ -d "$APP" ]; then   # one timestamp for both: two $(stamp) calls can straddle a second and send the move to a folder that does not exist
+    local ts; ts="$(stamp)"
+    mkdir -p "$STATE/replaced-$ts" && mv "$APP" "$STATE/replaced-$ts/quickshell-kurenai-camera" || die "could not move the old copy aside: $APP"
+  fi
   mkdir -p "$QS_DIR" "$BIN" && cp -r "$src" "$APP" || die "could not copy the app to $APP"
   [ -f "$QS_DIR/kurenai/Theme.qml" ] && cp "$QS_DIR/kurenai/Theme.qml" "$APP/Theme.qml"   # same look as the shell
   [ "$SELF" = "$BIN/kurenai-camera" ] || install -m 0755 "$SELF" "$BIN/kurenai-camera"
@@ -44,7 +47,10 @@ install_app() {
 }
 
 uninstall_app() {
-  [ -d "$APP" ] && { mkdir -p "$STATE/removed-$(stamp)" && mv "$APP" "$STATE/removed-$(stamp)/quickshell-kurenai-camera" && echo "app moved to $STATE/removed-*/ (nothing deleted)"; }
+  if [ -d "$APP" ]; then
+    local ts; ts="$(stamp)"
+    mkdir -p "$STATE/removed-$ts" && mv "$APP" "$STATE/removed-$ts/quickshell-kurenai-camera" && echo "app moved to $STATE/removed-$ts/ (nothing deleted)" || die "could not move the app aside: $APP"
+  fi
   desktop_entry remove
   rm -f "$BIN/kurenai-camera" && echo "removed $BIN/kurenai-camera"
   echo "Your photos, videos and ~/.config/kurenai-camera are untouched."

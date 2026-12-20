@@ -4,6 +4,13 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera is part of the repo now, and the cursor links are portable
+- New: **the camera app** (optional). The app moved from `camera/` to `quickshell/kurenai-camera/` and its launcher from `camera/run.sh` to `bin/kurenai-camera`, which is where `kurenai-camera install` looks for them (before, it stopped with "run this from the KURENAI folder"). `docs/CAMERA.md` documents it.
+- New: `bash install.sh` (upgrade) refreshes the camera if it is already installed and never installs it by itself; `kurenai-ctl rollback` uninstalls it (the app is moved aside, photos, videos and settings stay). Its packages are listed under "Camera (optional app)" in the installer's Customize screen.
+- Fixed: the 68 alias links in `cursor/dist/Kurenai/cursors/` were stored as absolute paths into one person's Downloads folder, so a fresh clone had 68 dead links (the installer copies that folder with `cp -a`, which keeps a link exactly as it is). They are now relative (`alias -> dnd-link`), like the ones `kurenai-cursor-build` makes.
+- Fixed: `kurenai-camera install` and `uninstall` made the backup folder name with two separate clock reads; if the second changed between them the old copy was not moved and the new one was copied into it. One clock read now.
+- Checked in a sandbox only: syntax, the install, refresh and uninstall in a throwaway home folder, all 68 links resolve to real files. **Not run against a real camera, and not on a real Hyprland.**
+
 ## Glass: four designs (Shizuku, Kiri, Sumi, Urushi)
 - New: `hypr/kurenai-glass-designs.lua` registers four hyprglass presets: **Shizuku** (liquid glass), **Kiri** (frosted glassmorphism), **Sumi** (smoked ink glass), **Urushi** (red lacquer). They only register: nothing changes until you pick one.
 - New: two knobs at the top of `kurenai-glass.lua`, `WINDOW_PRESET` (default `nil`, so windows keep `clear`) and `PANEL_PRESET` (default `"kurenai-panel"`). With the defaults the config the plugin receives is the same as before.

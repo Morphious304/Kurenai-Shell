@@ -107,6 +107,12 @@ install -m 0755 "$SRC/bin/kurenai-cursor-build" "$BIN/kurenai-cursor-build"   # 
 # the finished Sumi cursor theme, default colours, both formats. It is only COPIED to ~/.local/share/icons/Kurenai when you run
 # `kurenai-ctl cursor-install` or `enable-cursor`; nothing outside the KURENAI folder changes here.
 rm -rf "$STATE/cursor/Kurenai"; mkdir -p "$STATE/cursor"; cp -a "$SRC/cursor/dist/Kurenai" "$STATE/cursor/Kurenai"
+# the camera is optional and is only installed when you ask: bash bin/kurenai-camera install (docs/CAMERA.md). If it is ALREADY installed,
+# refresh it with this release (the old copy is moved aside, never deleted; your photos, videos and camera settings are not touched).
+if [ -f "$CFG/quickshell/kurenai-camera/shell.qml" ]; then
+  if bash "$SRC/bin/kurenai-camera" install >/dev/null 2>&1; then echo "     camera refreshed (kurenai-camera status)"
+  else echo "     (could not refresh the camera: run  bash $SRC/bin/kurenai-camera install  to see why)"; fi
+fi
 mkdir -p "$STATE/clipboard/pins" && chmod 700 "$STATE/clipboard" "$STATE/clipboard/pins"   # pins/history metadata: private
 cp "$SRC/hypr/hypridle.kurenai.conf" "$CFG/hypr/hypridle.kurenai.conf"      # a sample only; see: kurenai-ctl lock-hypridle
 

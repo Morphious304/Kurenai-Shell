@@ -580,6 +580,7 @@ final_notes() {
     kurenai-ctl validate        the health check (put $BIN on your PATH if this says "not found")
     kurenai-ctl debug           run the shell in the foreground with live logs (Ctrl+C quits)
     kurenai-settings            the Settings app (also in Rofi and the launcher)
+    bash bin/kurenai-camera install    the optional camera app, from this folder (docs/CAMERA.md)
 
   The lock screen is NOT switched on. When you want it, in this order (docs/LOCK-SCREEN.md):
     1. kurenai-ctl lock-preview   2. kurenai-ctl enable-lock && kurenai-ctl lock-start

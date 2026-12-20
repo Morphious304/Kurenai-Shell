@@ -90,6 +90,7 @@ Vermilion on charcoal. Bone-white type. One look from the bar to the lock screen
 | **Wallpaper colours** | [matugen](https://github.com/InioX/matugen) recolours the shell, lock screen, Rofi and window borders from your wallpaper |
 | **App colours** | kitty, GTK, Qt, btop, yazi, zathura, Neovim, Spicetify, Pacsea, lazygit, Firefox, the cursor and the exit screen can follow the same palette, each one only when you attach it |
 | **Cursor** (optional) | The **Sumi** ink-brush cursor in **Xcursor and hyprcursor**, 21 shapes. It follows the wallpaper colours. `kurenai-ctl enable-cursor` |
+| **Camera** (optional) | A small camera app in the KURENAI look: photo and video, Minimal and Pro modes. Not installed unless you ask: `bash bin/kurenai-camera install` |
 | **Glass** (optional, experimental) | Blur and edge light behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin, with four designs to pick from: Shizuku, Kiri, Sumi, Urushi |
 
 Everything optional degrades on its own: a missing tool hides or explains that one control instead of breaking the shell.
@@ -312,6 +313,21 @@ kurenai-ctl disable-cursor           # undo
 
 ---
 
+## Camera (optional)
+
+A small camera app in the KURENAI look, with its own Quickshell config: photo and video, a **Minimal** mode and a **Pro** mode (exposure, white balance and colour sliders through `v4l2-ctl`), a photo review, and wallpaper colours. Nothing installs it for you.
+
+```bash
+bash bin/kurenai-camera install   # from this folder: the app, the launcher and a Rofi entry
+kurenai-camera                    # open it
+kurenai-camera status             # what is missing
+kurenai-camera uninstall          # moves the app aside; photos, videos and settings stay
+```
+
+It needs `qt6-multimedia` + `qt6-multimedia-ffmpeg`, `v4l-utils`, `ffmpeg` and `libjpeg-turbo` (`wl-clipboard` for Copy), and a 720p camera. Your camera's own settings are saved when it opens and put back when it closes. Details: [docs/CAMERA.md](docs/CAMERA.md). Checked in a sandbox (syntax, install, refresh, uninstall); **not run against a real camera by the person who wrote the page.**
+
+---
+
 ## Glass (optional, and experimental)
 
 Blur, a thin edge light and grain behind translucent panels, through the [hyprglass](https://github.com/hyprnux/hyprglass) plugin.
@@ -385,6 +401,7 @@ If something misbehaves, start with `kurenai-ctl validate`, then [docs/TROUBLESH
 | [Plymouth](docs/PLYMOUTH.md) | Tech A rings with the LUKS prompt as a pill, colours that follow your wallpaper (`sync-colors`), `kurenai-plymouth`, undo |
 | [LOOK-AND-MOTION](docs/LOOK-AND-MOTION.md) | the Hyprland window look and animations: what they are, why, the knobs |
 | [GLASS](docs/GLASS.md) | the optional hyprglass module |
+| [CAMERA](docs/CAMERA.md) | the optional camera app |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | symptoms and fixes |
 | [CHANGELOG](docs/CHANGELOG.md) | what changed, newest first |
 

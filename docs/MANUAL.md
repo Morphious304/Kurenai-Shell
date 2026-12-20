@@ -23,7 +23,7 @@ SDDM, PipeWire, NetworkManager, kitty. Other setups may work but were not tried.
 - [10. What is verified and what is not](#10-what-is-verified-and-what-is-not)
 
 Detail pages (in `docs/`): [LOCK-SCREEN](LOCK-SCREEN.md), [CLIPBOARD-AND-SYSMON](CLIPBOARD-AND-SYSMON.md),
-[LAUNCHER](LAUNCHER.md), [THEME](THEME.md) (wallpaper colours), [FIREFOX](FIREFOX.md), [SHORTCUTS-PAGE](SHORTCUTS-PAGE.md), [PANELS](PANELS.md), [CURSOR](CURSOR.md) (the Sumi cursor), [GLASS](GLASS.md) (hyprglass plugin), [TROUBLESHOOTING](TROUBLESHOOTING.md),
+[LAUNCHER](LAUNCHER.md), [THEME](THEME.md) (wallpaper colours), [FIREFOX](FIREFOX.md), [SHORTCUTS-PAGE](SHORTCUTS-PAGE.md), [PANELS](PANELS.md), [CURSOR](CURSOR.md) (the Sumi cursor), [GLASS](GLASS.md) (hyprglass plugin), [CAMERA](CAMERA.md) (the optional camera), [TROUBLESHOOTING](TROUBLESHOOTING.md),
 [CHANGELOG](CHANGELOG.md).
 
 ---
@@ -121,6 +121,7 @@ kurenai/
 │   ├── kurenai-cursor.lua        the Sumi cursor for the session (4 env variables + hyprctl setcursor); `kurenai-ctl enable-cursor`
 │   └── hypridle.kurenai.conf     SAMPLE only: lock on idle / before sleep
 ├── quickshell/
+│   ├── kurenai-camera/           the optional camera app (`qs -c kurenai-camera`); `bash bin/kurenai-camera install`
 │   ├── kurenai/                  the shell: `qs -c kurenai`
 │   │   ├── shell.qml  qmldir     entry point / component registry
 │   │   ├── Theme.qml             design tokens: colours, sizes, radii, fonts, timings
@@ -301,6 +302,7 @@ Quickshell reloads QML when you save a file, so most changes appear immediately.
 |---|---|---|
 | Colours that follow the wallpaper | Quick Settings, or `kurenai-ctl theme ...` | [docs/THEME.md](THEME.md) |
 | Cursor (Sumi, Xcursor + hyprcursor, optional) | `kurenai-ctl enable-cursor [SIZE]`, `disable-cursor`, `cursor-install`, `cursor-status` | [docs/CURSOR.md](CURSOR.md) |
+| Camera (optional app) | `bash bin/kurenai-camera install`, then `kurenai-camera`, `kurenai-camera status`, `kurenai-camera uninstall` | [docs/CAMERA.md](CAMERA.md) |
 | Glass (hyprglass plugin, optional) | `kurenai-ctl enable-glass`, `glass-status`; `kurenai-conf set glassOpacity 72` | [docs/GLASS.md](GLASS.md) |
 | Firefox theme (opt-in) | `kurenai-ctl theme extra firefox on` | [docs/FIREFOX.md](FIREFOX.md) |
 | Fixed (built-in) colours | `~/.config/quickshell/kurenai/Theme.qml` | the `defaults` table; with wallpaper colours on, these are only the fallback. Roles: `bg surface raised panelBg`, `text text2 muted`, `accent accentText accentDeep teal rose amber`. Keep small red text on `accentText`, not `accent` (contrast) |
