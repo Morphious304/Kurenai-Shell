@@ -61,7 +61,7 @@ for you. Commands marked **sudo** change your system; read them before running t
 
 | Package | Feature | If missing |
 |---|---|---|
-| `rofi` | fallback launcher (`SUPER + SHIFT + SPACE`, and the Quickshell launcher falls back to it); themed by `rofi/kurenai.rasi` | no fallback launcher: install it, it is your safety net |
+| `rofi` | fallback launcher (`SUPER + ALT + SPACE`, and the Quickshell launcher falls back to it); themed by `rofi/kurenai.rasi` | no fallback launcher: install it, it is your safety net |
 | `matugen` | **wallpaper colours**: shell, lock screen, Rofi and borders follow the wallpaper ([docs/THEME.md](THEME.md)) | the Quick Settings tiles are hidden; built-in colours stay |
 | `adw-gtk-theme`, `qt6ct`/`qt5ct`, `kitty`, `btop`, `yazi`, `zathura`, `neovim`, `spicetify`, `pacsea`, `lazygit` | **app colours**: each one you attach follows the same colours (`kurenai-ctl theme extras`) | that app is simply not offered / unchanged |
 | `firefox` | **Firefox theme** (opt-in): docked tab rail / one-row horizontal tabs, detached launcher card, start page; `kurenai-ctl theme extra firefox on` ([docs/FIREFOX.md](FIREFOX.md)); hide button + keys need the optional fx-autoconfig loader | not touched; nothing is attached unless you ask |
@@ -198,7 +198,7 @@ The installer is a terminal menu. It shows what it will do and waits for your OK
 **By hand instead of the menu:** `bash installer/deploy.sh` copies the files (backup first) and switches nothing on. Then, one at a time:
 
 5. `kurenai-ctl enable` (one marked line), then `hyprctl configerrors` (empty = fine).
-6. `kurenai-ctl binds-check`, then `kurenai-ctl enable-binds`, then `binds-check` again (each KURENAI chord bound exactly once). Rofi fallback: `SUPER + SHIFT + SPACE`.
+6. `kurenai-ctl binds-check`, then `kurenai-ctl enable-binds`, then `binds-check` again (each KURENAI chord bound exactly once). Rofi fallback: `SUPER + ALT + SPACE`.
 7. `kurenai-ctl notif-status`, `kurenai-ctl notif-takeover`, `kurenai-ctl start`, `notify-send 'KURENAI' 'hello'`. Undo: `kurenai-ctl notif-restore`.
 8. `kurenai-ctl enable-autostart`.
 9. **Lock screen, in this order.** Read [docs/LOCK-SCREEN.md](LOCK-SCREEN.md) first. The short version:
@@ -245,7 +245,7 @@ static copy of what `kurenai-binds.lua` ships.
 | Keys | Does |
 |---|---|
 | `SUPER + SPACE` | application launcher (falls back to Rofi if the shell is not running) |
-| `SUPER + SHIFT + SPACE` | Rofi directly (KURENAI theme if installed) |
+| `SUPER + ALT + SPACE` | Rofi directly (KURENAI theme if installed) |
 | `SUPER + SHIFT + R` | launcher on the **Run** tab |
 | `SUPER + SHIFT + P` | launcher on the **Prime** tab (apps on the NVIDIA GPU) |
 | `SUPER + SHIFT + W` | launcher on the **Walls** tab (wallpaper switcher) |

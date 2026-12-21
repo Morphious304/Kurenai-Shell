@@ -240,7 +240,7 @@ Backups of `~/.config/hypr` and `~/.config/quickshell` live in `~/.local/share/k
 | Keys | Does |
 |---|---|
 | `SUPER + SPACE` | Launcher (falls back to Rofi if the shell is not running) |
-| `SUPER + SHIFT + SPACE` | Rofi directly, with the KURENAI theme |
+| `SUPER + ALT + SPACE` | Rofi directly, with the KURENAI theme |
 | `SUPER + SHIFT + R` / `P` / `W` | Launcher on the **Run** / **Prime** / **Walls** tab |
 | `SUPER + A` | Quick settings |
 | `SUPER + N` / `SUPER + SHIFT + N` | Notification centre / Do Not Disturb |

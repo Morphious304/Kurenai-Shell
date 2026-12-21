@@ -4,6 +4,12 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Rofi key moved to SUPER + ALT + SPACE
+- Changed: the "Rofi directly" key is now `SUPER + ALT + SPACE` (it was `SUPER + SHIFT + SPACE`). `SUPER + SPACE` (the Quickshell launcher, which falls back to Rofi) is unchanged. README, MANUAL and the Settings key list show the new chord.
+- Upgrade: `bash install.sh` replaces your `~/.config/hypr/kurenai-binds.lua` by itself only if it is byte-for-byte the previous release's file; if you edited it, it is kept and the new one is saved next to it as `kurenai-binds.lua.new`. Then `hyprctl reload`.
+- If you had remapped the old chord (a line `SUPER + SHIFT + SPACE => ...` in `~/.config/kurenai/binds.conf`), that line no longer matches any bind and is ignored; remove it with `kurenai-conf binds reset 'SUPER + SHIFT + SPACE'` and set the new default's remap if you still want one.
+- Checked in a sandbox only (the real Lua file run against a stub, `kurenai-conf binds list` in a throwaway home): exactly one chord changed and nothing else. **Not run on a real Hyprland.**
+
 ## Cursor links fixed again, one doc link
 - Fixed: the 68 alias links in `cursor/dist/Kurenai/cursors/` were absolute paths into one person's Downloads folder again (the repo was updated from an unpacked archive, which does not keep links as links). They are plain relative names again (`alias -> dnd-link`), so a fresh clone and the installer's `cp -a` of that folder give no dead links. To update a clone without this happening, pull a git bundle (`git pull FILE.bundle HEAD`) instead of unpacking an archive over it.
 - Fixed: the link to EXIT.md in TROUBLESHOOTING.md pointed at `docs/docs/EXIT.md`.

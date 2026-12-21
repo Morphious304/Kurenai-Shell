@@ -341,7 +341,7 @@ cmd_recent() {
 # ---------------------------------------------------------------- keybinds (kurenai-binds.lua + binds.conf)
 bind_label() {
   case "$1" in
-    "SUPER + SPACE") echo "Launcher" ;; "SUPER + SHIFT + SPACE") echo "Rofi launcher" ;;
+    "SUPER + SPACE") echo "Launcher" ;; "SUPER + ALT + SPACE") echo "Rofi launcher" ;;
     "SUPER + SHIFT + R") echo "Launcher: Run" ;; "SUPER + SHIFT + P") echo "Launcher: Prime (NVIDIA)" ;; "SUPER + SHIFT + W") echo "Launcher: Wallpapers" ;;
     "SUPER + N") echo "Notification centre" ;; "SUPER + SHIFT + N") echo "Do not disturb" ;;
     "SUPER + A") echo "Quick settings" ;; "SUPER + C") echo "Calendar" ;; "SUPER + SHIFT + M") echo "Media" ;;

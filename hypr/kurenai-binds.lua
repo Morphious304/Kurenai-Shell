@@ -21,7 +21,7 @@ local ROFI = [[sh -c 'if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/rofi/themes/kur
 
 local binds = {
   { "SUPER + SPACE",         QS .. "launcher toggle || " .. ROFI },
-  { "SUPER + SHIFT + SPACE", "command -v rofi >/dev/null && " .. ROFI },
+  { "SUPER + ALT + SPACE",   "command -v rofi >/dev/null && " .. ROFI },
   -- launcher tabs: the same key again closes it; from another tab it just switches. (Tab / Ctrl+1..4 also switch inside the launcher.)
   { "SUPER + SHIFT + R",     QS .. "launcher toggleTab run" },          -- Run: type a command
   { "SUPER + SHIFT + P",     QS .. "launcher toggleTab prime" },        -- Prime: start an app on the NVIDIA GPU
