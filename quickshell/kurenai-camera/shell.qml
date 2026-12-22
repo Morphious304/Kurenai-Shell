@@ -293,7 +293,6 @@ ShellRoot {
                 Row {
                     x: 14; spacing: 8; anchors.verticalCenter: parent.verticalCenter
                     Txt { text: "紅"; font.family: Theme.fontDisplay; color: CameraColors.accent; font.pixelSize: 15 }
-                    Txt { text: "Camera"; font.weight: Font.DemiBold }
                 }
                 Txt {
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
