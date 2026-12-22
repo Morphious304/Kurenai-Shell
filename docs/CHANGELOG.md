@@ -4,6 +4,12 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: new full-picture layout (first step)
+- Changed: the camera picture now fills the window with floating controls over it: the 紅 logo (the word "Camera" is gone), a Photo / Video pill, a right rail with Timer, Low light, Mirror and Mic, and a **Pro** button. The shutter has a dark disc behind it so it stays visible on a bright picture. The window cannot be made smaller than 720 x 480.
+- Changed: the Minimal / Pro switch is now the **Pro** button (and the **P** key). "Wallpaper colours" moved off the main screen to Pro mode's *Assist* tab; it is still saved in the same setting.
+- New: a **Photos** button (**Last video** in Video mode) next to the shutter, the same as tapping the last-shot picture.
+- Checked in a sandbox only: the QML has no syntax error (`qmllint`), and the real layout was drawn offscreen with the Quickshell and camera parts replaced by stand-ins (layout and colours only; contrast of the new floating text measured at 7.9:1 over a white picture). **Not run in Quickshell, and not run on a real camera.**
+
 ## Rofi key moved to SUPER + ALT + SPACE
 - Changed: the "Rofi directly" key is now `SUPER + ALT + SPACE` (it was `SUPER + SHIFT + SPACE`). `SUPER + SPACE` (the Quickshell launcher, which falls back to Rofi) is unchanged. README, MANUAL and the Settings key list show the new chord.
 - Upgrade: `bash install.sh` replaces your `~/.config/hypr/kurenai-binds.lua` by itself only if it is byte-for-byte the previous release's file; if you edited it, it is kept and the new one is saved next to it as `kurenai-binds.lua.new`. Then `hyprctl reload`.

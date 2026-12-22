@@ -5,8 +5,6 @@ Rectangle {
     id: panel
     property var app
     property int tab: 0
-    property alias segSlot: segSlot
-    property alias dockSlot: dockSlot
     readonly property bool manualExposure: app.values.auto_exposure === 1
     readonly property bool manualWhite: app.values.white_balance_automatic === 0
     radius: Theme.rLg
@@ -17,7 +15,6 @@ Rectangle {
     Column {
         id: head
         x: 14; y: 14; width: parent.width - 28; spacing: 10
-        Item { id: segSlot; width: parent.width; height: 44 }
         Row {
             spacing: 4
             Repeater {
@@ -32,7 +29,7 @@ Rectangle {
         }
     }
     Flickable {
-        anchors { top: head.bottom; bottom: dockSlot.top; left: head.left; right: head.right; topMargin: 12; bottomMargin: 8 }
+        anchors { top: head.bottom; bottom: parent.bottom; left: head.left; right: head.right; topMargin: 12; bottomMargin: 14 }
         contentHeight: body.height
         clip: true
         Column {
@@ -101,5 +98,4 @@ Rectangle {
             Chip { visible: panel.tab < 2; label: "Reset camera settings"; onClicked: panel.app.resetControls() }
         }
     }
-    Item { id: dockSlot; anchors { left: head.left; right: head.right; bottom: parent.bottom; bottomMargin: 14 } height: 68 }
 }

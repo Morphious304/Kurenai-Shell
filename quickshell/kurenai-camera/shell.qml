@@ -10,6 +10,7 @@ ShellRoot {
         title: "Kurenai Camera"
         implicitWidth: 960
         implicitHeight: 600
+        minimumSize: Qt.size(720, 480)
         color: CameraColors.bg
         onVisibleChanged: {
             if (visible) return;
@@ -149,6 +150,11 @@ ShellRoot {
                 flipper.command = ["bash", Quickshell.env("KCAM_DIR") + "/kcam-save.sh", "video", path, videoMirrored ? "1" : "0"];
                 flipper.running = true;
             }
+            function openLibrary() {
+                if (video) return lastVideo ? Quickshell.execDetached(["xdg-open", lastVideo]) : say("No videos yet");
+                if (!shots.count) return say("No photos yet");
+                countdown = 0; review.index = 0; reviewing = true;
+            }
             function fire() { if (video) startRecording(); else shoot(); }
             function start() {
                 tried = true;
@@ -286,26 +292,10 @@ ShellRoot {
             Timer { interval: 1000; repeat: true; running: app.countdown > 0; onTriggered: if (--app.countdown === 0) app.fire() }
             Timer { id: noteTimer; interval: 2500; onTriggered: app.note = "" }
 
-            Item {
-                id: bar
-                width: parent.width
-                height: Theme.barHeight
-                Row {
-                    x: 14; spacing: 8; anchors.verticalCenter: parent.verticalCenter
-                    Txt { text: "紅"; font.family: Theme.fontDisplay; color: CameraColors.accent; font.pixelSize: 15 }
-                }
-                Txt {
-                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: app.hasCamera ? "1280×720, " + app.fps + " fps" : "No camera"
-                    color: CameraColors.muted; font.family: Theme.fontMono; font.pixelSize: 12
-                }
-            }
             Rectangle {
                 id: stage
                 visible: !app.reviewing   // the camera keeps running underneath
-                anchors { top: bar.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; topMargin: 0
-                          rightMargin: app.proMode ? 316 : 8 }
-                radius: Theme.rLg
+                anchors.fill: parent      // full-bleed: every control floats over the picture
                 color: CameraColors.surface
 
                 VideoOutput {
@@ -332,7 +322,7 @@ ShellRoot {
                     label: (recorder.recorderState === MediaRecorder.PausedState ? "Paused " : "● Recording ") + app.clock(recorder.duration)
                            + (app.useMic && app.micDevice ? ", with sound" : ", no sound")
                 }
-                Histogram { x: 12; y: 12; source: out; visible: app.proMode && app.histogram && app.hasCamera && !app.reviewing }
+                Histogram { x: 12; y: 68; source: out; visible: app.proMode && app.histogram && app.hasCamera && !app.reviewing }
                 Txt {
                     anchors.centerIn: parent
                     visible: app.tried && !app.hasCamera
@@ -351,110 +341,150 @@ ShellRoot {
                     color: "white"; opacity: 0
                     NumberAnimation on opacity { id: flash; running: false; from: 0.8; to: 0; duration: Theme.durBase }
                 }
-                Flow {
-                    x: 12; y: 12; spacing: 8
-                    width: parent.width - 190
+
+                // right rail: the quick toggles (Pro mode swaps it for the Pro panel)
+                Rectangle {
+                    id: rail
+                    anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     visible: !app.proMode && !app.recording
-                    Chip {
-                        label: app.timerSeconds ? "Timer " + app.timerSeconds + " s" : "Timer off"
-                        onClicked: { app.cycleTimer(); }
-                    }
-                    Chip {
-                        label: app.lowLight ? "Low light on" : "Low light off"
-                        onClicked: { app.toggleLowLight(); }
-                    }
-                    Chip {
-                        label: app.mirror ? "Mirror on" : "Mirror off"
-                        onClicked: { app.mirror = !app.mirror; app.save(); }
-                    }
-                    Chip { visible: app.video; label: app.micLabel; onClicked: app.toggleMic() }
-                    Chip {
-                        label: CameraColors.follow ? "Wallpaper colours on" : "Wallpaper colours off"
-                        onClicked: { CameraColors.follow = !CameraColors.follow; app.save(); }
+                    width: 156; height: railCol.implicitHeight + 16
+                    radius: Theme.rLg
+                    color: CameraColors.floating
+                    border { width: 1; color: CameraColors.border }
+                    Column {
+                        id: railCol
+                        x: 8; y: 8; width: parent.width - 16; spacing: 6
+                        Chip {
+                            width: parent.width
+                            label: app.timerSeconds ? "Timer " + app.timerSeconds + " s" : "Timer off"
+                            onClicked: { app.cycleTimer(); }
+                        }
+                        Chip {
+                            width: parent.width
+                            label: app.lowLight ? "Low light on" : "Low light off"
+                            onClicked: { app.toggleLowLight(); }
+                        }
+                        Chip {
+                            width: parent.width
+                            label: app.mirror ? "Mirror on" : "Mirror off"
+                            onClicked: { app.mirror = !app.mirror; app.save(); }
+                        }
+                        Chip { width: parent.width; visible: app.video; label: app.micLabel; onClicked: app.toggleMic() }
                     }
                 }
-                Row {
-                    parent: app.proMode ? proPanel.segSlot : stage
-                    x: app.proMode ? 0 : parent.width - width - 12
-                    y: app.proMode ? 0 : 12
-                    spacing: 4
-                    Chip { label: "Minimal"; on: !app.proMode; onClicked: if (app.proMode) app.toggleMode() }
-                    Chip { label: "Pro"; on: app.proMode; onClicked: if (!app.proMode) app.toggleMode() }
+
+                // bottom dock: shutter in the middle, last shot / pause on its left, library / snapshot on its right
+                Rectangle {   // dark disc behind the shutter ring
+                    anchors.centerIn: shutter
+                    width: 84; height: 84; radius: 42
+                    color: CameraColors.floating
                 }
-                Row {
-                    parent: app.proMode ? proPanel.dockSlot : stage
-                    x: (parent.width - width) / 2
-                    y: parent.height - height - (app.proMode ? 0 : 16)
-                    spacing: app.proMode ? 8 : 32
-                    Item {
-                        width: app.proMode ? 52 : 116; height: 68
-                        visible: !app.recording
-                        Rectangle {
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            width: 52; height: 52; radius: Theme.rMd
-                            color: CameraColors.panelBg
-                            border { width: 1; color: CameraColors.text }
-                            Image {
-                                anchors { fill: parent; margins: 2 }
-                                visible: !app.video
-                                source: app.fileUrl(app.lastPhoto)
-                                sourceSize.width: 104
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                            }
-                            Txt { anchors.centerIn: parent; visible: app.video; text: "▶" }
-                            TapHandler { onTapped: {
-                                if (app.video)
-                                    return app.lastVideo ? Quickshell.execDetached(["xdg-open", app.lastVideo]) : app.say("No videos yet");
-                                if (!shots.count) return app.say("No photos yet");
-                                app.countdown = 0; review.index = 0; app.reviewing = true;
-                            } }
-                        }
+                Rectangle {
+                    id: shutter
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 16 }
+                    width: 68; height: 68; radius: 34
+                    color: app.video ? "transparent" : CameraColors.accent
+                    border { width: 4; color: CameraColors.text }
+                    scale: shot.pressed ? 0.92 : 1
+                    Rectangle {   // record dot, or stop square while recording
+                        anchors.centerIn: parent
+                        visible: app.video
+                        width: app.recording ? 26 : 50; height: width
+                        radius: app.recording ? 6 : 25
+                        color: CameraColors.accent
                     }
-                    Chip {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: app.recording
-                        label: recorder.recorderState === MediaRecorder.PausedState ? "Resume" : "Pause"
-                        onClicked: recorder.recorderState === MediaRecorder.PausedState ? recorder.record() : recorder.pause()
+                    TapHandler { id: shot; onTapped: app.press() }
+                }
+                Rectangle {   // last shot (a play mark in video mode)
+                    anchors { right: shutter.left; rightMargin: 28; verticalCenter: shutter.verticalCenter }
+                    visible: !app.recording
+                    width: 52; height: 52; radius: Theme.rMd
+                    color: CameraColors.panelBg
+                    border { width: 1; color: CameraColors.text }
+                    Image {
+                        anchors { fill: parent; margins: 2 }
+                        visible: !app.video
+                        source: app.fileUrl(app.lastPhoto)
+                        sourceSize.width: 104
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
                     }
-                    Rectangle {
-                        width: 68; height: 68; radius: 34
-                        color: app.video ? "transparent" : CameraColors.accent
-                        border { width: 4; color: CameraColors.text }
-                        scale: shot.pressed ? 0.92 : 1
-                        Rectangle {   // record dot, or stop square while recording
-                            anchors.centerIn: parent
-                            visible: app.video
-                            width: app.recording ? 26 : 50; height: width
-                            radius: app.recording ? 6 : 25
-                            color: CameraColors.accent
-                        }
-                        TapHandler { id: shot; onTapped: app.press() }
-                    }
-                    Chip {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: app.recording
-                        label: "Snapshot"
-                        onClicked: app.shoot()
-                    }
+                    Txt { anchors.centerIn: parent; visible: app.video; text: "▶" }
+                    TapHandler { onTapped: app.openLibrary() }
+                }
+                Chip {
+                    anchors { right: shutter.left; rightMargin: 28; verticalCenter: shutter.verticalCenter }
+                    visible: app.recording
+                    label: recorder.recorderState === MediaRecorder.PausedState ? "Resume" : "Pause"
+                    onClicked: recorder.recorderState === MediaRecorder.PausedState ? recorder.record() : recorder.pause()
+                }
+                Chip {
+                    anchors { left: shutter.right; leftMargin: 28; verticalCenter: shutter.verticalCenter }
+                    visible: !app.recording
+                    label: app.video ? "Last video" : "Photos"
+                    onClicked: app.openLibrary()
+                }
+                Chip {
+                    anchors { left: shutter.right; leftMargin: 28; verticalCenter: shutter.verticalCenter }
+                    visible: app.recording
+                    label: "Snapshot"
+                    onClicked: app.shoot()
+                }
+            }
+
+            // top strip, floating over the picture: logo, Photo / Video, status and Pro
+            Item {
+                id: strip
+                visible: !app.reviewing
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+                height: 44
+                Rectangle {   // the 紅 logo; it becomes the menu button in a later step
+                    anchors.left: parent.left
+                    width: 44; height: 44; radius: Theme.rMd
+                    color: CameraColors.bg   // solid: the vermilion kanji needs a known background
+                    border { width: 1; color: CameraColors.border }
+                    Txt { anchors.centerIn: parent; text: "紅"; font.family: Theme.fontDisplay; color: CameraColors.accent; font.pixelSize: 20 }
+                }
+                Rectangle {   // Photo / Video (hidden while recording: the recording chip takes this spot)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !app.recording
+                    width: modeRow.width + 8; height: 44; radius: Theme.rLg
+                    color: CameraColors.floating
+                    border { width: 1; color: CameraColors.border }
                     Row {
-                        spacing: 4; anchors.verticalCenter: parent.verticalCenter
-                        visible: !app.recording
-                        Chip { label: "Photo"; on: !app.video; onClicked: app.setVideo(false) }
-                        Chip { label: "Video"; on: app.video; onClicked: app.setVideo(true) }
+                        id: modeRow
+                        x: 4; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        Chip { height: 36; label: "Photo"; on: !app.video; onClicked: app.setVideo(false) }
+                        Chip { height: 36; label: "Video"; on: app.video; onClicked: app.setVideo(true) }
                     }
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    Rectangle {
+                        width: statusText.implicitWidth + 24; height: 44; radius: Theme.rLg
+                        color: CameraColors.floating
+                        border { width: 1; color: CameraColors.border }
+                        Txt {
+                            id: statusText
+                            anchors.centerIn: parent
+                            text: app.hasCamera ? "1280×720, " + app.fps + " fps" : "No camera"
+                            color: CameraColors.text; font.family: Theme.fontMono; font.pixelSize: 12
+                        }
+                    }
+                    Chip { label: "Pro"; on: app.proMode; onClicked: app.toggleMode() }
                 }
             }
             ProPanel {
                 id: proPanel
                 app: app
                 width: 300
-                anchors { top: bar.bottom; bottom: parent.bottom; right: parent.right; rightMargin: 8; bottomMargin: 8 }
+                anchors { top: parent.top; bottom: parent.bottom; right: parent.right; topMargin: 68; rightMargin: 12; bottomMargin: 12 }
                 visible: app.proMode && !app.reviewing
             }
             Review {
                 id: review
-                anchors { fill: parent; margins: 8; topMargin: bar.height }
+                anchors { fill: parent; margins: 8 }
                 visible: app.reviewing
                 photos: shots
                 onBack: app.reviewing = false

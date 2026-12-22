@@ -41,8 +41,9 @@ It looks for a **1280x720** mode at 29 fps or more on the camera. The default de
 ## Using it
 
 - **Space** or **Enter**: take a photo, or start and stop a recording. **P**: Minimal and Pro. **Esc**: cancel a running timer.
-- Chips along the top: Timer (off, 3 s, 10 s), Low light, Mirror, Mic (video only), Wallpaper colours.
-- **Photo** and **Video** switch the shutter button; Video also has Pause and Snapshot.
+- The picture fills the window and the controls float over it. Top left is the 紅 logo; at the top centre, **Photo** and **Video** (Video also has Pause and Snapshot beside the shutter); at the top right, the camera's resolution and frame rate, and **Pro**.
+- The **right rail** (Minimal mode) holds Timer (off, 3 s, 10 s), Low light, Mirror and Mic (video only). Pro mode swaps it for the Pro panel. "Wallpaper colours" is in Pro mode, on the *Assist* tab.
+- Bottom: the last shot (tap to review it), the shutter, and a **Photos** button (**Last video** in Video mode) that does the same as tapping the last shot.
 - **Pro mode** has three tabs. *Exposure*: auto or manual exposure and shutter, brightness, gamma, backlight compensation, flicker (off, 50 Hz, 60 Hz), low light. *Colour*: white balance (auto or manual temperature), contrast, saturation, hue, sharpness. *Assist*: grid of thirds, histogram, timer, mirror, mic, colours. A control the camera does not have is not shown. "Reset camera settings" returns the sliders to the camera's defaults.
 - **Review** (open it from the photo strip): Left and Right step through photos, **Delete** moves one to the trash (`gio trash`), **Ctrl+C** copies it to the clipboard, **Esc** or **Space** closes it. A "mirrored copy" is saved as `<name>_mirrored.jpg`; it will not overwrite an existing one.
 
