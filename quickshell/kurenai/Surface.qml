@@ -2,11 +2,12 @@ import QtQuick
 
 // The KURENAI panel surface: 95% charcoal, hairline bone border, rounded.
 // Clicks on the surface are swallowed so PanelOverlay's click-outside-to-close does not fire.
-// `accent` draws a thin vermilion rule along the top edge: the one ornamental detail.
+// `accent` draws a thin vermilion rule along the top edge. It is OFF by default so cards float clean;
+// set `accent: true` on a single Surface to bring the rule back there.
 Rectangle {
     id: root
 
-    property bool accent: true
+    property bool accent: false
     property int padding: Theme.s3
 
     color: Glass.panelBg

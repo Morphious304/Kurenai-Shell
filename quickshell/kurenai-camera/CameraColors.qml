@@ -14,4 +14,5 @@ Singleton {
     readonly property color inkOnAccent: follow ? Theme.inkOnAccent : Theme.defaults.inkOnAccent
     readonly property color border: follow ? Theme.border : Theme.defaults.border
     readonly property color floating: Theme.alpha(bg, 0.85)   // controls that float over the picture
+    readonly property color sheet: Theme.alpha(bg, 0.95)      // floating menus: nearly solid, so small text stays readable
 }

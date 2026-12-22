@@ -5,4 +5,5 @@ Chip 1.0 Chip.qml
 Review 1.0 Review.qml
 CamSlider 1.0 CamSlider.qml
 Histogram 1.0 Histogram.qml
+FloatPanel 1.0 FloatPanel.qml
 ProPanel 1.0 ProPanel.qml

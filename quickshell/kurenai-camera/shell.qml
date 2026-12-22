@@ -346,7 +346,11 @@ ShellRoot {
                 Rectangle {
                     id: rail
                     anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    visible: !app.proMode && !app.recording
+                    readonly property bool shown: !app.proMode && !app.recording
+                    opacity: shown ? 1 : 0          // fades out as the Pro panel fades in
+                    visible: opacity > 0
+                    enabled: shown
+                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
                     width: 156; height: railCol.implicitHeight + 16
                     radius: Theme.rLg
                     color: CameraColors.floating
@@ -419,12 +423,14 @@ ShellRoot {
                     onClicked: recorder.recorderState === MediaRecorder.PausedState ? recorder.record() : recorder.pause()
                 }
                 Chip {
+                    id: libraryChip
                     anchors { left: shutter.right; leftMargin: 28; verticalCenter: shutter.verticalCenter }
                     visible: !app.recording
                     label: app.video ? "Last video" : "Photos"
                     onClicked: app.openLibrary()
                 }
                 Chip {
+                    id: snapshotChip
                     anchors { left: shutter.right; leftMargin: 28; verticalCenter: shutter.verticalCenter }
                     visible: app.recording
                     label: "Snapshot"
@@ -475,12 +481,15 @@ ShellRoot {
                     Chip { label: "Pro"; on: app.proMode; onClicked: app.toggleMode() }
                 }
             }
+            // the Pro panel: centred on the right edge, as tall as the open tab needs, scrolls only if it must.
+            // Below the top strip always; above the bottom dock only where it would reach the dock's buttons.
             ProPanel {
                 id: proPanel
                 app: app
-                width: 300
-                anchors { top: parent.top; bottom: parent.bottom; right: parent.right; topMargin: 68; rightMargin: 12; bottomMargin: 12 }
-                visible: app.proMode && !app.reviewing
+                shown: app.proMode && !app.reviewing
+                anchors { right: parent.right; rightMargin: 12 }
+                topClear: 68
+                bottomClear: x < Math.max(libraryChip.x + libraryChip.width, snapshotChip.x + snapshotChip.width) + 12 ? 100 : 12
             }
             Review {
                 id: review
