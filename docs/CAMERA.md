@@ -21,7 +21,7 @@ kurenai-camera desktop-entry [install|remove]
 
 - It lands in `~/.config/quickshell/kurenai-camera` and `~/.local/bin/kurenai-camera`. An older copy is moved to `~/.local/share/kurenai/replaced-<time>/`, never deleted.
 - `bash install.sh` (upgrade) refreshes the camera **only if it is already installed**. `kurenai-ctl rollback` uninstalls it. Your photos, videos and `~/.config/kurenai-camera` are never touched by either.
-- It uses the shell's colours: the installer copies the shell's `Theme.qml` into the app. The "Wallpaper colours" chip switches between those and the built-in KURENAI colours.
+- It uses the shell's colours: the installer copies the shell's `Theme.qml` into the app. The "Wallpaper colours" button in the logo menu switches between those and the built-in KURENAI colours.
 
 ## What it needs
 
@@ -41,8 +41,9 @@ It looks for a **1280x720** mode at 29 fps or more on the camera. The default de
 ## Using it
 
 - **Space** or **Enter**: take a photo, or start and stop a recording. **P**: Minimal and Pro. **Esc**: cancel a running timer.
-- The picture fills the window and the controls float over it. Top left is the 紅 logo; at the top centre, **Photo** and **Video** (Video also has Pause and Snapshot beside the shutter); at the top right, the camera's resolution and frame rate, and **Pro**.
-- The **right rail** (Minimal mode) holds Timer (off, 3 s, 10 s), Low light, Mirror and Mic (video only). Pro mode fades it into the Pro panel, a floating card on the right edge. "Wallpaper colours" is in Pro mode, on the *Assist* tab.
+- The picture fills the window and the controls float over it. Top left is the 紅 logo, which opens the app menu (below); at the top centre, **Photo** and **Video** (Video also has Pause and Snapshot beside the shutter); at the top right, the camera's resolution and frame rate, and **Pro**.
+- The **right rail** (Minimal mode) holds Timer (off, 3 s, 10 s), Low light, Mirror and Mic (video only). Pro mode fades it into the Pro panel, a floating card on the right edge.
+- The **logo menu** (click 紅; click it again, click anywhere outside, or press Esc to close it) holds the app's own settings, in five groups: **Shoot** (Timer, Low light, Mirror, Mic), **Appearance** (Grid, Histogram, Wallpaper colours; grid and histogram only show in Pro mode), **Library** (open the photos or videos folder in your file manager), **Camera** (the device, and Reset camera settings) and **Keys**. Like the Pro panel it is as tall as it needs to be and scrolls only when the window is too short. Esc closes the menu before it does anything else.
 - Bottom: the last shot (tap to review it), the shutter, and a **Photos** button (**Last video** in Video mode) that does the same as tapping the last shot.
 - **Pro mode** has three tabs. *Exposure*: auto or manual exposure and shutter, brightness, gamma, backlight compensation, flicker (off, 50 Hz, 60 Hz), low light. *Colour*: white balance (auto or manual temperature), contrast, saturation, hue, sharpness. *Assist*: grid of thirds, histogram, timer, mirror, mic, colours. A control the camera does not have is not shown. "Reset camera settings" returns the sliders to the camera's defaults. The Pro panel is exactly as tall as the open tab needs and sits centred on the right edge; only when the window is too short to show a whole tab does the panel scroll (the tab row stays put, and a thin bar shows where you are).
 - **Review** (open it from the photo strip): Left and Right step through photos, **Delete** moves one to the trash (`gio trash`), **Ctrl+C** copies it to the clipboard, **Esc** or **Space** closes it. A "mirrored copy" is saved as `<name>_mirrored.jpg`; it will not overwrite an existing one.

@@ -79,8 +79,6 @@ FloatPanel {
         Chip { label: panel.app.timerSeconds ? "Timer " + panel.app.timerSeconds + " s" : "Timer off"; onClicked: panel.app.cycleTimer() }
         Chip { label: panel.app.mirror ? "Mirror on" : "Mirror off"; onClicked: { panel.app.mirror = !panel.app.mirror; panel.app.save(); } }
         Chip { visible: panel.app.video; label: panel.app.micLabel; onClicked: panel.app.toggleMic() }
-        Chip { label: CameraColors.follow ? "Wallpaper colours on" : "Wallpaper colours off"
-               onClicked: { CameraColors.follow = !CameraColors.follow; panel.app.save(); } }
     }
     Chip { visible: panel.tab < 2; label: "Reset camera settings"; onClicked: panel.app.resetControls() }
 }

@@ -6,4 +6,6 @@ Review 1.0 Review.qml
 CamSlider 1.0 CamSlider.qml
 Histogram 1.0 Histogram.qml
 FloatPanel 1.0 FloatPanel.qml
+LogoMenu 1.0 LogoMenu.qml
+MenuHead 1.0 MenuHead.qml
 ProPanel 1.0 ProPanel.qml

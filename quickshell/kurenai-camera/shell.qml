@@ -63,6 +63,7 @@ ShellRoot {
             property string lastPhoto: ""
             readonly property string dev: Quickshell.env("KCAM_DEV") || "/dev/video0"
 
+            onReviewingChanged: if (reviewing) logoMenu.open = false
             function say(t) { note = t; noteTimer.restart(); }
             function fileUrl(p) { return p ? "file://" + encodeURI(p).replace(/#/g, "%23") : ""; }
             function save() {
@@ -187,6 +188,7 @@ ShellRoot {
 
             Keys.onPressed: event => {
                 if (event.isAutoRepeat) return;
+                if (event.key === Qt.Key_Escape && logoMenu.open) { logoMenu.open = false; event.accepted = true; return; }   // the menu goes first
                 if (app.reviewing) {
                     if (event.key === Qt.Key_Left) review.step(-1);
                     else if (event.key === Qt.Key_Right) review.step(1);
@@ -400,6 +402,7 @@ ShellRoot {
                     TapHandler { id: shot; onTapped: app.press() }
                 }
                 Rectangle {   // last shot (a play mark in video mode)
+                    id: lastShot
                     anchors { right: shutter.left; rightMargin: 28; verticalCenter: shutter.verticalCenter }
                     visible: !app.recording
                     width: 52; height: 52; radius: Theme.rMd
@@ -417,6 +420,7 @@ ShellRoot {
                     TapHandler { onTapped: app.openLibrary() }
                 }
                 Chip {
+                    id: pauseChip
                     anchors { right: shutter.left; rightMargin: 28; verticalCenter: shutter.verticalCenter }
                     visible: app.recording
                     label: recorder.recorderState === MediaRecorder.PausedState ? "Resume" : "Pause"
@@ -444,12 +448,14 @@ ShellRoot {
                 visible: !app.reviewing
                 anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
                 height: 44
-                Rectangle {   // the 紅 logo; it becomes the menu button in a later step
+                Rectangle {   // the 紅 logo: opens the app menu
                     anchors.left: parent.left
                     width: 44; height: 44; radius: Theme.rMd
                     color: CameraColors.bg   // solid: the vermilion kanji needs a known background
-                    border { width: 1; color: CameraColors.border }
+                    border { width: 1; color: logoMenu.open ? CameraColors.accent : CameraColors.border }
                     Txt { anchors.centerIn: parent; text: "紅"; font.family: Theme.fontDisplay; color: CameraColors.accent; font.pixelSize: 20 }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: logoMenu.open = !logoMenu.open }
                 }
                 Rectangle {   // Photo / Video (hidden while recording: the recording chip takes this spot)
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -490,6 +496,18 @@ ShellRoot {
                 anchors { right: parent.right; rightMargin: 12 }
                 topClear: 68
                 bottomClear: x < Math.max(libraryChip.x + libraryChip.width, snapshotChip.x + snapshotChip.width) + 12 ? 100 : 12
+            }
+            MouseArea {   // a click anywhere outside the open menu closes it (and does nothing else)
+                anchors.fill: parent
+                enabled: logoMenu.shown
+                onPressed: logoMenu.open = false
+            }
+            // the logo menu hangs under the logo; it stays clear of the bottom dock when the window is narrow
+            LogoMenu {
+                id: logoMenu
+                app: app
+                anchors { left: parent.left; leftMargin: 12 }
+                bottomClear: x + width > Math.min(lastShot.x, pauseChip.x) - 12 ? 100 : 12
             }
             Review {
                 id: review

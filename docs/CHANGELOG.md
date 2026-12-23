@@ -4,6 +4,12 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: the logo menu
+- New: click the 紅 logo in the camera and a floating menu opens under it with the app's own settings: Shoot (Timer, Low light, Mirror, Mic), Appearance (Grid, Histogram, Wallpaper colours), Library (open the photos or videos folder), Camera (the device, Reset camera settings) and Keys. It uses `FloatPanel`, so it is as tall as its content and scrolls only if the window is too short. Click the logo again, click outside the menu, or press Esc to close it. Esc closes the menu before it cancels a running timer.
+- Moved: "Wallpaper colours" is now in the logo menu. It no longer sits in the Pro panel's Assist tab (which is why that tab is a little shorter).
+- Library buttons run `gio open` on the photos or videos folder the launcher set up. If the app is started without the launcher, the menu says the folder is not known and does nothing.
+- Checked in a sandbox only: no QML syntax errors; the real camera files were drawn offscreen at 1920x1080, 960x600 and 720x480 with the menu open; 15 mouse and key checks ran against the real QML at two window sizes (logo opens and closes, a click outside closes it without also pressing what was under it, Esc order, toggles keep the menu open, the viewer closes it). **Not run in Quickshell, not on a real camera, and `gio open` was only seen as the command that would run (nothing opened a file manager).**
+
 ## kurenai-ctl validate: two false warnings gone
 - Fixed: `kurenai-ctl validate` always warned "brightness keys use -e4 -n2 but Config.qml has -e? -n?" and "wallpaper folder wallpaperDirs does not exist". Both were mistakes in the check, not in your setup: it looked for `brightnessExponent: 4` but Config.qml writes `_i("brightnessExponent", 4)`, and it took the setting's own name `wallpaperDirs` for a folder.
 - Fixed in the same way: the checks for clipboard recording on/off and "history is deleted after N days" could never see a change you made, so they always reported "on" and "30". All four now read the value the shell really uses (your override in `settings.json`, else the default) through `kurenai-conf get`.
