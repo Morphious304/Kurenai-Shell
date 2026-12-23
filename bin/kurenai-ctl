@@ -783,6 +783,11 @@ wall_conf() {   # wall_conf KEY DEFAULT : effective value from the settings stor
   if [ -x "$c" ] && v="$("$c" get "$1" 2>/dev/null)" && [ -n "$v" ]; then printf '%s' "$v"; else printf '%s' "$2"; fi
 }
 wall_items() { printf '%s\n' "$1" | tr -d '[]"' | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d'; }
+cfg_value() {   # cfg_value KEY : what the shell really uses for a setting = your override in settings.json, else the default
+  # Config.qml writes its defaults as _i("key", 4) / _b("key", true) / _l("key", [...]), so the fallback reads that form.
+  local d; d="$(grep -hoE "_[a-z]\(\"$1\", *[^)]*\)" "$QS_DIR/kurenai/Config.qml" 2>/dev/null | head -n 1 | sed -E 's/^[^,]*, *//; s/\)$//')"
+  wall_conf "$1" "$d"
+}
 cmd_wallpaper() {   # wallpaper current | list [--json] | set PATH
   local sub="${1:-current}"; [ $# -gt 0 ] && shift
   case "$sub" in
@@ -2219,10 +2224,10 @@ cmd_validate() {
   if [ -n "$bline" ]; then
     ke="$(printf '%s' "$bline" | grep -oE -- '-e[0-9]+' | head -1 | cut -c3-)"
     kn="$(printf '%s' "$bline" | grep -oE -- '-n[0-9]+' | head -1 | cut -c3-)"
-    ce="$(grep -oE 'brightnessExponent: *[0-9]+' "$QS_DIR/kurenai/Config.qml" 2>/dev/null | grep -oE '[0-9]+$')"
-    cn="$(grep -oE 'brightnessMin: *[0-9]+' "$QS_DIR/kurenai/Config.qml" 2>/dev/null | grep -oE '[0-9]+$')"
+    ce="$(cfg_value brightnessExponent)"
+    cn="$(cfg_value brightnessMin)"
     if [ "${ke:-0}" = "${ce:-0}" ] && [ "${kn:-0}" = "${cn:-0}" ]; then ok "brightness curve: keys and shell agree (-e${ke:-0} -n${kn:-0})"
-    else warn "brightness keys use -e${ke:-0} -n${kn:-0} but Config.qml has -e${ce:-?} -n${cn:-?}: slider/OSD will disagree with the keys"; fi
+    else warn "brightness keys use -e${ke:-0} -n${kn:-0} but the shell is set to -e${ce:-?} -n${cn:-?} (settings.json or Config.qml): slider/OSD will disagree with the keys"; fi
     if have udevadm; then ok "udevadm present: brightness changes (Fn keys, brightnessctl) update the slider and OSD live"
     elif printf '%s' "$bline" | grep -qF 'osd brightness'; then ok "no udevadm, but your brightness keys call the OSD (slider updates only while the panel is open)"
     else warn "no udevadm: slider updates only while the panel is open and the brightness OSD needs the key change (kurenai-ctl media-binds)"; fi
@@ -2294,8 +2299,8 @@ cmd_validate() {
     || warn "kurenai-icons not installed (run install.sh): the launcher then shows letter tiles for icons Qt's own theme lacks"
   [ -x "$HOME/.local/bin/kurenai-sysmon" ] || [ -x "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/kurenai-sysmon" ] \
     && ok "kurenai-sysmon installed" || warn "kurenai-sysmon not installed (run install.sh)"
-  if grep -qs 'clipboardEnabled: *false' "$QS_DIR/kurenai/Config.qml"; then
-    ok "clipboard recording is turned OFF in Config.qml (nothing is recorded)"
+  if [ "$(cfg_value clipboardEnabled)" = "false" ]; then
+    ok "clipboard recording is turned OFF (setting clipboardEnabled: nothing is recorded)"
   elif [ -x "$(clip_helper)" ]; then
     local nw; nw="$(clip_watchers | grep -c .)"
     local ps; ps="$("$(clip_helper)" paused 2>/dev/null)"
@@ -2308,7 +2313,9 @@ cmd_validate() {
     if [ -z "$mode" ]; then ok "no cliphist database yet (nothing recorded so far)"
     elif [ "$mode" = "600" ]; then ok "cliphist database is private (mode 600)"
     else warn "cliphist database mode is $mode (should be 600); it is fixed on the next recording, or: chmod 600 ~/.cache/cliphist/db"; fi
-    ok "history is deleted after $(grep -oE 'clipboardRetentionDays: *[0-9]+' "$QS_DIR/kurenai/Config.qml" 2>/dev/null | grep -oE '[0-9]+$' || echo 30) days; pinned items are kept"
+    local rd; rd="$(cfg_value clipboardRetentionDays)"
+    if [ "$rd" = "0" ]; then ok "history is never deleted automatically (setting clipboardRetentionDays is 0); pinned items are kept"
+    else ok "history is deleted after ${rd:-30} days; pinned items are kept"; fi
   fi
 
   echo "Launcher fallback"
@@ -2333,7 +2340,7 @@ cmd_validate() {
     awww query >/dev/null 2>&1 && ok "awww-daemon answers" || warn "awww-daemon is not answering: wallpapers cannot be set until it runs"
   else warn "awww not found: the Walls tab will show thumbnails but cannot set a wallpaper"; fi
   local wd wdirs
-  wdirs="$(grep -E 'wallpaperDirs:' "$QS_DIR/kurenai/Config.qml" 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"')"
+  wdirs="$(wall_items "$(cfg_value wallpaperDirs)")"
   [ -n "$wdirs" ] || wdirs='~/Pictures/Wallpapers'
   while IFS= read -r wd; do
     [ -n "$wd" ] || continue

@@ -4,6 +4,12 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## kurenai-ctl validate: two false warnings gone
+- Fixed: `kurenai-ctl validate` always warned "brightness keys use -e4 -n2 but Config.qml has -e? -n?" and "wallpaper folder wallpaperDirs does not exist". Both were mistakes in the check, not in your setup: it looked for `brightnessExponent: 4` but Config.qml writes `_i("brightnessExponent", 4)`, and it took the setting's own name `wallpaperDirs` for a folder.
+- Fixed in the same way: the checks for clipboard recording on/off and "history is deleted after N days" could never see a change you made, so they always reported "on" and "30". All four now read the value the shell really uses (your override in `settings.json`, else the default) through `kurenai-conf get`.
+- A real brightness mismatch (keys and shell using different curves), a missing wallpaper folder, and recording turned off are still reported, now with the real values.
+- Checked in a sandbox only: the old script reproduced both warnings in a throwaway home folder, the new one does not show them, and each real-problem case was tested there. **Not run on your machine.**
+
 ## Floating panels: no top line, and the Pro panel fits its content
 - Changed: the thin vermilion line along the top edge of floating cards is gone, so Quick settings, notifications, the launcher, calendar, clipboard, media, power, shortcuts, system monitor and the workspace overview now float clean. It was one setting in `quickshell/kurenai/Surface.qml` (`accent`, default now `false`); a single card can bring it back with `accent: true`. The launcher's underline under the active tab is a different thing and stays.
 - Changed: the camera's **Pro panel** is no longer a full-height column with empty space under the controls. It is a floating card centred on the right edge, exactly as tall as the open tab needs (Exposure, Colour and Assist are different heights), and it fades in as the quick-toggle rail fades out. Only when the window is too short to show a whole tab does it scroll; the tab row stays put and a thin bar shows where you are. It keeps clear of the top strip, and of the bottom buttons when the window is narrow.
