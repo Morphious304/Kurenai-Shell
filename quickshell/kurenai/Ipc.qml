@@ -19,6 +19,7 @@ import Quickshell.Io
 //   qs -c kurenai ipc call sysmon toggle|close
 //   qs -c kurenai ipc call shortcuts toggle|open|close|rescan|status   (keyboard shortcuts page)
 //   qs -c kurenai ipc call overview toggle|open|close   (workspace overview: live previews, search, jump to 1-99)
+//   qs -c kurenai ipc call camera toggle|open|close   (the camera panel: launch the camera app)
 //   qs -c kurenai ipc call osd brightness            (shows the brightness OSD; see `kurenai-ctl media-binds`)
 //   qs -c kurenai ipc call theme toggle|sync|next     (wallpaper colours on/off, recolour now, next colour style)
 //   qs -c kurenai ipc call exit start logout|reboot|poweroff|test   (the exit screen; kurenai-session calls this. Prints ok or busy)
@@ -118,6 +119,13 @@ Scope {
         function start(kind: string): string { return ExitState.begin(kind); }
         function cancel(): void { ExitState.cancel(); }
         function status(): string { return ExitState.active ? "busy" : "ready"; }
+    }
+
+    IpcHandler {
+        target: "camera"
+        function toggle(): void { UiState.toggleCameraPanel(); }
+        function open(): void { UiState.closeAll(); UiState.cameraPanelOpen = true; }
+        function close(): void { UiState.cameraPanelOpen = false; }
     }
 
     IpcHandler {

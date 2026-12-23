@@ -4,6 +4,17 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: a tile and a panel in the shell
+- New: a **Camera** tile in quick settings, to the right of Settings and App colours. It opens a small **Camera panel** in the same spot as quick settings, with one button, **Open camera**. The panel closes on Esc, on a click outside, with the close button, or when you press Open camera. It is also on the command line: `qs -c kurenai ipc call camera toggle|open|close`.
+- Pressing Open camera while the camera is already open does not start a second one: the launcher focuses the window that is running (it uses `flock`, part of util-linux).
+- If the camera app is not installed, Open camera shows a notification ("Camera is not installed", with the install command) instead of doing nothing. The camera is still optional: `bash bin/kurenai-camera install`.
+- The shell never opens the camera device itself; the panel only starts the app.
+- New: two icons in the theme (camera, folder). The theme copy inside the camera app is kept identical to the shell's; `bash install.sh` refreshes it when the camera is installed.
+- Glass: the panel's layer name `kurenai-camera-panel` is in `hypr/kurenai-glass.lua` with the other panels. The installer keeps your own copy of that file and writes the new one next to it as `~/.config/hypr/kurenai-glass.lua.new`, so for an existing install add the name yourself, or the panel just has no glass (nothing else breaks). One safe, repeatable command (it makes a backup first and does nothing if the name is already there):
+  `F=~/.config/hypr/kurenai-glass.lua; cp "$F" "$F.bak-camera"; grep -q kurenai-camera-panel "$F" || sed -i 's|"kurenai-notifications",|"kurenai-notifications", "kurenai-camera-panel",|' "$F"`
+  Undo: `mv "$F.bak-camera" "$F"`. It is only needed if you use the glass plugin.
+- Checked in a sandbox only: no QML syntax errors; the Lua file compiles; the real `CameraPanel.qml` was drawn offscreen docked and floating with the real theme and button files (the shell services were stand-ins); the close and Open camera buttons were clicked in that test; the launch command was run in a throwaway home folder for four cases (installed, installed but not on PATH, not installed with and without `notify-send`). **Not run in Quickshell or on Hyprland. The two new icons need a look on your screen: the sandbox has no icon font.**
+
 ## Camera: the logo menu
 - New: click the 紅 logo in the camera and a floating menu opens under it with the app's own settings: Shoot (Timer, Low light, Mirror, Mic), Appearance (Grid, Histogram, Wallpaper colours), Library (open the photos or videos folder), Camera (the device, Reset camera settings) and Keys. It uses `FloatPanel`, so it is as tall as its content and scrolls only if the window is too short. Click the logo again, click outside the menu, or press Esc to close it. Esc closes the menu before it cancels a running timer.
 - Moved: "Wallpaper colours" is now in the logo menu. It no longer sits in the Pro panel's Assist tab (which is why that tab is a little shorter).

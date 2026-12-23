@@ -153,7 +153,7 @@ if not lite then
   for _, ns in ipairs({
     "kurenai-quick-settings", "kurenai-notification-center", "kurenai-calendar", "kurenai-media",
     "kurenai-clipboard", "kurenai-launcher", "kurenai-power", "kurenai-shortcuts", "kurenai-sysmon",
-    "kurenai-notifications",
+    "kurenai-notifications", "kurenai-camera-panel",
   }) do
     hg.layer(ns, { preset = PANEL_PRESET, mask_mode = "contour" })
   end

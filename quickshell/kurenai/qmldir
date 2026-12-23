@@ -59,5 +59,6 @@ OsdWindow 1.0 OsdWindow.qml
 MeterRow 1.0 MeterRow.qml
 ClipboardPanel 1.0 ClipboardPanel.qml
 SysMonPanel 1.0 SysMonPanel.qml
+CameraPanel 1.0 CameraPanel.qml
 ShortcutsPanel 1.0 ShortcutsPanel.qml
 ExitScreen 1.0 ExitScreen.qml

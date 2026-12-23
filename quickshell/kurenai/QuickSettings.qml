@@ -577,7 +577,7 @@ PanelOverlay {
                     }
                 }
 
-                Row {       // Settings (always) and app colours (kitty, gtk, qt, ...: only when one is attached with kurenai-ctl)
+                Row {       // Settings (always), app colours (kitty, gtk, qt, ...: only when one is attached with kurenai-ctl) and Camera
                     id: moreTiles
                     width: parent.width
                     spacing: Theme.s2
@@ -601,6 +601,15 @@ PanelOverlay {
                         subtext: ThemeCtl.extrasFollow ? ThemeCtl.extras.replace(/,/g, " ") : "Paused"
                         checked: ThemeCtl.extrasFollow
                         onClicked: ThemeCtl.toggleExtrasFollow()
+                    }
+                    Btn {
+                        width: moreTiles.tileW
+                        height: 64
+                        stacked: true
+                        icon: Theme.icons.camera
+                        text: "Camera"
+                        subtext: "Open the panel"
+                        onClicked: UiState.toggleCameraPanel()
                     }
                 }
 

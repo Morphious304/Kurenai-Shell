@@ -287,6 +287,7 @@ qs -c kurenai ipc call powermenu toggle|close
 qs -c kurenai ipc call shortcuts toggle|open|close|rescan|status
 qs -c kurenai ipc call clipboard toggle|close|pause|resume
 qs -c kurenai ipc call sysmon toggle|close
+qs -c kurenai ipc call camera toggle|open|close   # the camera panel (needs the optional camera app to do anything useful)
 qs -c kurenai ipc call osd brightness
 qs -c kurenai ipc call shell closeAll
 qs -c kurenai-lock ipc call lock lock        # the lock screen is a separate process; there is no unlock call

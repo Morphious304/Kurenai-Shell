@@ -269,6 +269,8 @@ Singleton {
         file:     "\uf15c",
         chart:    "\uf080",
         thermo:   "\uf2c9",
-        hdd:      "\uf0a0"
+        hdd:      "\uf0a0",
+        camera:   "\uf030",
+        folder:   "\uf07b"
     })
 }

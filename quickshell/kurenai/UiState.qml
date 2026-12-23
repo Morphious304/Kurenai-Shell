@@ -18,11 +18,13 @@ Singleton {
     property bool sysmonOpen: false
     property bool shortcutsOpen: false
     property bool overviewOpen: false
+    property bool cameraPanelOpen: false
 
     // true while ANY overlay is open (the OSD stays quiet then: the panel already shows the value)
     readonly property bool anyOpen: quickSettingsOpen || notificationsOpen || launcherOpen
                                     || mediaOpen || calendarOpen || powerMenuOpen
                                     || clipboardOpen || sysmonOpen || shortcutsOpen || overviewOpen
+                                    || cameraPanelOpen
 
     function closeAll() {
         quickSettingsOpen = false;
@@ -35,6 +37,7 @@ Singleton {
         sysmonOpen = false;
         shortcutsOpen = false;
         overviewOpen = false;
+        cameraPanelOpen = false;
     }
 
     function toggleQuickSettings() { const v = !quickSettingsOpen; closeAll(); quickSettingsOpen = v; }
@@ -47,6 +50,7 @@ Singleton {
     function toggleSysmon()        { const v = !sysmonOpen;        closeAll(); sysmonOpen = v; }
     function toggleShortcuts()     { const v = !shortcutsOpen;     closeAll(); shortcutsOpen = v; }
     function toggleOverview()      { const v = !overviewOpen;      closeAll(); overviewOpen = v; }
+    function toggleCameraPanel()   { const v = !cameraPanelOpen;   closeAll(); cameraPanelOpen = v; }
     function openLauncher()        { closeAll(); launcherTab = "apps"; launcherOpen = true; }
     readonly property var launcherTabs: ["apps", "run", "prime", "walls"]
     function validTab(t)           { return launcherTabs.indexOf(t) >= 0; }

@@ -189,6 +189,16 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", 'k=$(command -v kurenai-settings || echo "$HOME/.local/bin/kurenai-settings"); exec "$k"']);
     }
 
+    // The KURENAI Camera (its own Quickshell config, like the settings window). A second start does not open a second
+    // window: the launcher focuses the one that is running. The shell never opens the camera device itself.
+    // The camera is optional (bash bin/kurenai-camera install). Not installed: say so in a notification instead of failing silently.
+    function openCamera() {
+        Quickshell.execDetached(["sh", "-c",
+            'k=$(command -v kurenai-camera || echo "$HOME/.local/bin/kurenai-camera"); '
+            + 'if [ -x "$k" ]; then exec "$k"; fi; '
+            + 'command -v notify-send >/dev/null 2>&1 && notify-send -a KURENAI "Camera is not installed" "Install it with: bash bin/kurenai-camera install (in the KURENAI folder)"; exit 0']);
+    }
+
     Process {
         id: toolProbe
         command: ["sh", "-c",

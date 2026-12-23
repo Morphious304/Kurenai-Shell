@@ -23,6 +23,13 @@ kurenai-camera desktop-entry [install|remove]
 - `bash install.sh` (upgrade) refreshes the camera **only if it is already installed**. `kurenai-ctl rollback` uninstalls it. Your photos, videos and `~/.config/kurenai-camera` are never touched by either.
 - It uses the shell's colours: the installer copies the shell's `Theme.qml` into the app. The "Wallpaper colours" button in the logo menu switches between those and the built-in KURENAI colours.
 
+## From the shell
+
+- **Quick settings > Camera** (the tile to the right of Settings and App colours) opens a small Camera panel in the same spot as quick settings. **Open camera** starts the app, and starting it again focuses the window that is already open.
+- The same panel from the command line: `qs -c kurenai ipc call camera toggle|open|close`. There is no key bound to it by default.
+- The panel only starts the app. The shell never opens the camera device itself, so the shell can run with the camera app closed or not installed. Not installed: Open camera shows a notification with the install command.
+- With the glass plugin on, the panel is listed as `kurenai-camera-panel` in `kurenai-glass.lua`.
+
 ## What it needs
 
 | Package | Why | Missing means |

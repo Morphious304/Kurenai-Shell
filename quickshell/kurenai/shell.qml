@@ -21,6 +21,7 @@ ShellRoot {
     NotificationCenter {}
     Launcher {}
     QuickSettings {}
+    CameraPanel {}
     MediaPanel {}
     CalendarPanel {}
     PowerMenu {}
