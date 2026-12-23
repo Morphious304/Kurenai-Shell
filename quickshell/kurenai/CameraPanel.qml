@@ -1,10 +1,11 @@
 import QtQuick
 
-// Camera panel: opens the KURENAI Camera app. Opened from the Camera tile in quick settings or:
+// Camera panel: opens the KURENAI Camera app and shows what it saved (the folder button: CameraGallery.qml).
+// Opened from the Camera tile in quick settings or:
 //   qs -c kurenai ipc call camera toggle
 // It never touches the camera device itself: the app is its own Quickshell window (System.openCamera),
 // and starting it a second time focuses the window that is already open.
-// It sits where quick settings sits and is as tall as its content (the gallery section comes later).
+// It sits where quick settings sits and is as tall as its content.
 PanelOverlay {
     id: root
 
@@ -13,6 +14,10 @@ PanelOverlay {
     docked: Config.quickSettingsDocked && !Compositor.fullscreen
     layerName: "kurenai-camera-panel"
     onDismissed: UiState.cameraPanelOpen = false
+
+    property string view: "camera"          // "camera" | "gallery"
+    onOpenChanged: if (open) view = "camera"
+    readonly property real maxBodyH: (root.screen ? root.screen.height : 900) - Theme.barHeight - Theme.popupMargin * 2
 
     PanelFrame {
         docked: root.docked
@@ -59,11 +64,20 @@ PanelOverlay {
                     }
                 }
 
-                Btn {
+                Row {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    width: 32; height: 32; flat: true; center: true
-                    icon: Theme.icons.close
-                    onClicked: UiState.cameraPanelOpen = false
+                    spacing: Theme.s1
+                    Btn {                            // gallery on / off
+                        width: 32; height: 32; flat: true; center: true
+                        checked: root.view === "gallery"
+                        icon: Theme.icons.folder
+                        onClicked: root.view = root.view === "gallery" ? "camera" : "gallery"
+                    }
+                    Btn {
+                        width: 32; height: 32; flat: true; center: true
+                        icon: Theme.icons.close
+                        onClicked: UiState.cameraPanelOpen = false
+                    }
                 }
             }
 
@@ -79,6 +93,7 @@ PanelOverlay {
             }
 
             Text {
+                visible: root.view === "camera"
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: "Saved to the Kurenai Camera folders in Pictures and Videos."
@@ -86,6 +101,18 @@ PanelOverlay {
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fsSmall - 1
                 color: Theme.muted
+            }
+
+            // ---- the gallery: only exists while it is shown ------------------------------------------
+            Loader {
+                width: parent.width
+                active: root.visible && root.view === "gallery"
+                visible: active
+                sourceComponent: CameraGallery {
+                    // header, open button, tabs, actions and note take about 280 px
+                    gridHeight: Math.max(72, Math.min(216, root.maxBodyH - 280))
+                    onDone: UiState.cameraPanelOpen = false
+                }
             }
         }
     }

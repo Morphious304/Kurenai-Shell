@@ -4,6 +4,14 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: a gallery in the panel
+- New: the **folder button** in the Camera panel shows the camera's photos and videos (newest first). Select with click and Ctrl+click, double-click to open.
+- Actions: **Copy** (as files), **Copy path**, **Show in yazi**, **Delete** (to the trash, restorable). There is no Cut button on purpose: the clipboard cannot say "move", and yazi's clipboard plugin always copies.
+- Copy and Show in yazi are built around the yazi file manager. Without yazi the panel says so; with yazi but without its clipboard plugin (or its paste key) it says what is missing. Setup: docs/CAMERA.md, "Pasting into yazi".
+- Note: yazi is **not** part of the installer's Minimal or Full profile. Tick it under Customize, or `sudo pacman -S yazi`.
+- New launcher subcommand `kurenai-camera gallery ...`, used by the panel. It never starts the camera and only touches files inside the camera's own folders. `bash install.sh` refreshes the launcher when the camera is installed; an older launcher makes the panel ask for an update.
+- Checked in a sandbox only: the real panel files with a real folder list and the real launcher subcommand in a throwaway home (clipboard, trash, terminal and yazi were stand-ins), and the clipboard text decoded with the plugin's own parser. **Not run in Quickshell, on Hyprland, with a real clipboard or with a real yazi.**
+
 ## Camera: a tile and a panel in the shell
 - New: a **Camera** tile in quick settings, to the right of Settings and App colours. It opens a small **Camera panel** in the same spot as quick settings, with one button, **Open camera**. The panel closes on Esc, on a click outside, with the close button, or when you press Open camera. It is also on the command line: `qs -c kurenai ipc call camera toggle|open|close`.
 - Pressing Open camera while the camera is already open does not start a second one: the launcher focuses the window that is running (it uses `flock`, part of util-linux).

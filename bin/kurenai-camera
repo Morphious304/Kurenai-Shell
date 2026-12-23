@@ -6,6 +6,8 @@
 #   kurenai-camera install              copy the app, this launcher and the Rofi entry into place (run from the KURENAI folder)
 #   kurenai-camera uninstall            move the app aside and remove the entry (photos, videos and your camera settings stay)
 #   kurenai-camera desktop-entry [install|remove]
+#   kurenai-camera gallery VERB ...     used by the shell's Camera panel: paths, copy, copy-path, trash, open, reveal.
+#                                       It never starts the camera. Every file must be inside the camera folders.
 # Run from inside the app folder (as run.sh) it starts that folder directly, for trying a build before installing it.
 set -u
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"; HERE="$(dirname "$SELF")"
@@ -16,6 +18,72 @@ msg() { printf 'kurenai-camera: %s\n' "$*" >&2; command -v notify-send >/dev/nul
 die() { msg "$*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 stamp() { date +%Y%m%d-%H%M%S; }
+photos_dir() { printf '%s/Kurenai Camera' "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"; }
+videos_dir() { printf '%s/Kurenai Camera' "$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")"; }
+
+# ---- gallery: what the shell's Camera panel asks for ----------------------------------------------------------------
+# Output is "key=value" lines ending in result=...; the exit status is always 0 so the panel reads one thing only.
+uri_of() {   # file:// URI, percent-encoded byte by byte (the form yazi's clipboard plugin decodes)
+  local LC_ALL=C s="$1" i c n out=""
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Za-z0-9/_.~-]) out+="$c" ;;
+      *) printf -v n '%d' "'$c"; printf -v c '%%%02X' "$((n & 255))"; out+="$c" ;;
+    esac
+  done
+  printf 'file://%s' "$out"
+}
+
+gallery_state() {   # is yazi there, and can it paste from the clipboard (plugin + its paste key)?
+  local y=0 pl=0 bd=0 yc="${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}"
+  have yazi && y=1
+  [ -f "$yc/plugins/clipboard.yazi/main.lua" ] && pl=1
+  [ -f "$yc/keymap.toml" ] && grep -Eq '^[^#]*plugin[[:space:]]+clipboard[[:space:]][^#]*--action=paste' "$yc/keymap.toml" && bd=1
+  printf 'yazi=%s\nplugin=%s\nbind=%s\n' "$y" "$pl" "$bd"
+}
+
+gallery() {
+  local verb="${1:-}" P V f term=""
+  [ $# -gt 0 ] && shift
+  P="$(photos_dir)"; V="$(videos_dir)"
+  gallery_state
+  case "$verb" in
+    paths)
+      [ -d "$P" ] && printf 'photos=%s\n' "$P"
+      [ -d "$V" ] && printf 'videos=%s\n' "$V"
+      echo result=ok; return ;;
+    reveal) term="${1:-}"; [ $# -gt 0 ] && shift ;;
+    copy | copy-path | trash | open) ;;
+    *) echo result=badverb; return ;;
+  esac
+  # only files the camera saved, directly inside its own folders
+  [ $# -gt 0 ] || { echo result=badfile; return; }
+  for f in "$@"; do
+    case "$f" in
+      *.jpg) [ -f "$f" ] && [ "${f%/*}" = "$P" ] || { echo result=badfile; return; } ;;
+      *.mp4) [ -f "$f" ] && [ "${f%/*}" = "$V" ] || { echo result=badfile; return; } ;;
+      *) echo result=badfile; return ;;
+    esac
+  done
+  case "$verb" in
+    copy)        # text/uri-list only: it says which files, not "move them", so pasting always copies
+      have wl-copy || { echo result=nowlcopy; return; }
+      # wl-copy stays running to serve the clipboard: it must not hold the panel's output pipe
+      { for f in "$@"; do uri_of "$f"; printf '\r\n'; done; } | wl-copy --type text/uri-list >/dev/null 2>&1 && echo result=ok || echo result=failed ;;
+    copy-path)
+      have wl-copy || { echo result=nowlcopy; return; }
+      local IFS=$'\n'; printf '%s' "$*" | wl-copy >/dev/null 2>&1 && echo result=ok || echo result=failed ;;
+    trash)       # the desktop trash: recoverable
+      gio trash -- "$@" >/dev/null 2>&1 && echo result=ok || echo result=failed ;;
+    open)
+      setsid -f gio open "$1" </dev/null >/dev/null 2>&1 && echo result=ok || echo result=failed ;;
+    reveal)      # yazi opens the file's folder with the file highlighted
+      have yazi || { echo result=noyazi; return; }
+      [ -n "$term" ] && have "$term" || { echo result=noterm; return; }
+      setsid -f "$term" yazi "$1" </dev/null >/dev/null 2>&1 && echo result=ok || echo result=failed ;;
+  esac
+}
 
 desktop_entry() {
   case "${1:-install}" in
@@ -72,6 +140,7 @@ case "${1:-}" in
   uninstall) uninstall_app; exit 0 ;;
   status) status; exit 0 ;;
   desktop-entry) desktop_entry "${2:-install}"; exit 0 ;;
+  gallery) shift; gallery "$@"; exit 0 ;;
 esac
 
 # ---- open it ----
@@ -86,8 +155,8 @@ if have flock; then   # one camera window at a time
 fi
 export KCAM_DIR="$DIR" KCAM_DEV="${KCAM_DEV:-/dev/video0}" KCAM_STATE="$RT/kurenai-camera.controls"
 export KCAM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/kurenai-camera" KCAM_STAGE="$RT/kurenai-camera"
-export KCAM_PHOTOS="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Kurenai Camera"
-export KCAM_VIDEOS="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/Kurenai Camera"
+export KCAM_PHOTOS="$(photos_dir)"
+export KCAM_VIDEOS="$(videos_dir)"
 mkdir -p "$KCAM_PHOTOS" "$KCAM_VIDEOS" "$KCAM_CONFIG" "$KCAM_STAGE"
 have wl-copy && export KCAM_COPY=1
 have jpegtran || msg "jpegtran (libjpeg-turbo) is missing: photos cannot be mirrored"

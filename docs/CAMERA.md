@@ -30,6 +30,39 @@ kurenai-camera desktop-entry [install|remove]
 - The panel only starts the app. The shell never opens the camera device itself, so the shell can run with the camera app closed or not installed. Not installed: Open camera shows a notification with the install command.
 - With the glass plugin on, the panel is listed as `kurenai-camera-panel` in `kurenai-glass.lua`.
 
+### The gallery in the panel
+
+The **folder button** at the top of the panel shows what the camera saved: a Photos tab and a Videos tab, newest first. Click selects, Ctrl+click adds, double-click opens with your default app.
+
+| Button | What it does |
+|---|---|
+| **Copy** | Puts the selected files on the clipboard as a file list (`text/uri-list`). |
+| **Copy path** | Puts their paths on the clipboard as plain text. Works everywhere. |
+| **Show in yazi** | Opens your terminal (the `terminal` setting) with yazi, the file highlighted. One file at a time. |
+| **Delete** | Moves them to the trash (`gio trash`), so they can be restored. It does not ask first. |
+
+There is **no Cut button**: the clipboard list only says which files, not "move them", and pasting through yazi's plugin always copies. To move a file, use **Show in yazi**, then `x` and `p` inside yazi.
+
+### Pasting into yazi
+
+Yazi's own `p` pastes only what was yanked inside yazi. To paste what the gallery copied you need yazi, the third-party [clipboard.yazi](https://github.com/XYenon/clipboard.yazi) plugin (it needs yazi 25.12.29 or newer and `wl-clipboard`) and a key for it. The plugin is code from someone else that runs inside yazi: have a look at it first. KURENAI does not install it for you.
+
+```sh
+sudo pacman -S yazi          # not part of the installer's Minimal or Full profile
+ya pkg add XYenon/clipboard
+```
+
+Then add this to `~/.config/yazi/keymap.toml` (if the file already has `[[mgr.prepend_keymap]]` entries, add this one next to them):
+
+```toml
+[[mgr.prepend_keymap]]
+on   = "<C-p>"
+run  = [ "plugin clipboard -- --action=paste" ]
+desc = "Paste files from the clipboard"
+```
+
+Restart yazi. After Copy, the panel says what is still missing (yazi, the plugin, or its key).
+
 ## What it needs
 
 | Package | Why | Missing means |
