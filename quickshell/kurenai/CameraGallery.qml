@@ -5,8 +5,8 @@ import Qt.labs.folderlistmodel
 
 // The mini gallery in the Camera panel: what the camera saved, newest first.
 // Tap selects, Ctrl+tap adds, double-tap opens. Actions: Copy, Copy path, Show in yazi, Delete (to the trash).
-// There is no Cut button on purpose: the clipboard list says which files, not "move them", and yazi's clipboard
-// plugin always copies when pasting. Move files inside yazi (Show in yazi, then x and p).
+// There is no Cut button on purpose: the clipboard list says which files, not "move them", and yazi
+// copies when pasting from the clipboard. Move files inside yazi (Show in yazi, then x and p).
 // Every file action goes through `kurenai-camera gallery ...`, which only touches files inside the camera folders.
 // Nothing here exists while the gallery is closed (the panel loads it on demand).
 Column {
@@ -93,9 +93,9 @@ Column {
             videosDir = r.videos || "";
         } else if (verb === "copy") {
             if (r.yazi !== "1") say(noYazi + "\nsudo pacman -S yazi (other apps can still paste the copy)", true);
-            else if (r.plugin !== "1") say("Copied " + many + ". yazi can only paste it with its clipboard plugin: ya pkg add XYenon/clipboard (setup in docs/CAMERA.md).", true);
-            else if (r.bind !== "1") say("Copied " + many + ". The yazi clipboard plugin has no paste key yet (setup in docs/CAMERA.md).", true);
-            else say("Copied " + many + ". Paste in yazi with your clipboard-paste key.", false);
+            else if (r.native === "1") say("Copied " + many + ". In yazi (in kitty), press Ctrl+Shift+V to paste.", false);
+            else if (r.key === "1") say("Copied " + many + ". Paste in yazi with your clipboard-paste key.", false);
+            else say("Copied " + many + ". This setup can't paste it into yazi yet: update yazi and use kitty (see docs/CAMERA.md).", true);
         } else if (verb === "copy-path") {
             say(amount === 1 ? "Path copied." : amount + " paths copied.", false);
         } else if (verb === "trash") {

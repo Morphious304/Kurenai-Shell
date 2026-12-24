@@ -35,12 +35,23 @@ uri_of() {   # file:// URI, percent-encoded byte by byte (the form yazi's clipbo
   printf 'file://%s' "$out"
 }
 
-gallery_state() {   # is yazi there, and can it paste from the clipboard (plugin + its paste key)?
-  local y=0 pl=0 bd=0 yc="${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}"
-  have yazi && y=1
-  [ -f "$yc/plugins/clipboard.yazi/main.lua" ] && pl=1
-  [ -f "$yc/keymap.toml" ] && grep -Eq '^[^#]*plugin[[:space:]]+clipboard[[:space:]][^#]*--action=paste' "$yc/keymap.toml" && bd=1
-  printf 'yazi=%s\nplugin=%s\nbind=%s\n' "$y" "$pl" "$bd"
+version_of() { "$1" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1; }
+version_ge() { [ -n "$1" ] && [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
+
+# How can yazi paste a copy?  native=1: built in (yazi 26.8.15+ inside kitty 0.44.1+, kitty's own paste
+# shortcut).  key=1: a keymap entry runs a clipboard plugin that is really there, whatever it is called.
+gallery_state() {
+  local y=0 nat=0 key=0 n yc="${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}"
+  if have yazi; then
+    y=1
+    if have kitty && version_ge "$(version_of yazi)" 26.8.15 && version_ge "$(version_of kitty)" 0.44.1; then nat=1; fi
+  fi
+  if [ -f "$yc/keymap.toml" ]; then
+    while IFS= read -r n; do
+      if [ -f "$yc/plugins/$n.yazi/main.lua" ]; then key=1; fi
+    done < <(sed -nE 's/^[^#]*plugin[[:space:]]+([A-Za-z0-9_-]+)[[:space:]][^#]*--action=paste.*/\1/p' "$yc/keymap.toml")
+  fi
+  printf 'yazi=%s\nnative=%s\nkey=%s\n' "$y" "$nat" "$key"
 }
 
 gallery() {

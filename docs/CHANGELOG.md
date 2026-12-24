@@ -4,6 +4,11 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: pasting into yazi without a plugin
+- Fixed: the gallery only recognised a yazi clipboard plugin in a folder called `clipboard.yazi`. Newer yazi has its own plugin of that name and warns about another one, and renaming it made the panel say it was missing. Any name your keymap uses now counts.
+- New yazi (26.8.15+) in kitty (0.44.1+) needs no plugin: the panel now says to press **Ctrl+Shift+V** in yazi. Setup and the older way: docs/CAMERA.md, "Pasting into yazi".
+- Checked in a sandbox only, with stand-ins for yazi and kitty. The built-in paste comes from reading yazi's source; it has not been run here.
+
 ## Camera: a gallery in the panel
 - New: the **folder button** in the Camera panel shows the camera's photos and videos (newest first). Select with click and Ctrl+click, double-click to open.
 - Actions: **Copy** (as files), **Copy path**, **Show in yazi**, **Delete** (to the trash, restorable). There is no Cut button on purpose: the clipboard cannot say "move", and yazi's clipboard plugin always copies.

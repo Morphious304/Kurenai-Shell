@@ -41,27 +41,15 @@ The **folder button** at the top of the panel shows what the camera saved: a Pho
 | **Show in yazi** | Opens your terminal (the `terminal` setting) with yazi, the file highlighted. One file at a time. |
 | **Delete** | Moves them to the trash (`gio trash`), so they can be restored. It does not ask first. |
 
-There is **no Cut button**: the clipboard list only says which files, not "move them", and pasting through yazi's plugin always copies. To move a file, use **Show in yazi**, then `x` and `p` inside yazi.
+There is **no Cut button**: the clipboard list only says which files, not "move them", and pasting into yazi always copies. To move a file, use **Show in yazi**, then `x` and `p` inside yazi.
 
 ### Pasting into yazi
 
-Yazi's own `p` pastes only what was yanked inside yazi. To paste what the gallery copied you need yazi, the third-party [clipboard.yazi](https://github.com/XYenon/clipboard.yazi) plugin (it needs yazi 25.12.29 or newer and `wl-clipboard`) and a key for it. The plugin is code from someone else that runs inside yazi: have a look at it first. KURENAI does not install it for you.
+Yazi's own `p` pastes only what was yanked inside yazi. For what the gallery copied, open yazi **in kitty**, go to the folder you want and press **Ctrl+Shift+V** (kitty's normal paste). This is built into yazi 26.8.15 and newer with kitty 0.44.1 and newer: no plugin is needed. The files are copied, not moved.
 
-```sh
-sudo pacman -S yazi          # not part of the installer's Minimal or Full profile
-ya pkg add XYenon/clipboard
-```
+In another terminal, or with an older yazi, you need a clipboard plugin and a key that runs it, for example the third-party [clipboard.yazi](https://github.com/XYenon/clipboard.yazi). It is code from someone else that runs inside yazi, and KURENAI does not install it. Newer yazi has its own plugin called `clipboard` and warns about another one with that name, so install it in a folder with a different name and use that name in `keymap.toml`. The panel looks for whatever name your key uses.
 
-Then add this to `~/.config/yazi/keymap.toml` (if the file already has `[[mgr.prepend_keymap]]` entries, add this one next to them):
-
-```toml
-[[mgr.prepend_keymap]]
-on   = "<C-p>"
-run  = [ "plugin clipboard -- --action=paste" ]
-desc = "Paste files from the clipboard"
-```
-
-Restart yazi. After Copy, the panel says what is still missing (yazi, the plugin, or its key).
+After Copy, the panel tells you which of the two applies, or that yazi is missing.
 
 ## What it needs
 
