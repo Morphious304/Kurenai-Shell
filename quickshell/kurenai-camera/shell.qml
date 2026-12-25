@@ -20,6 +20,16 @@ ShellRoot {
             else Qt.quit();
         }
 
+        // The shell's Camera panel drives the open app through this (`kurenai-camera control ...`).
+        // The app stays the only thing that touches the camera; these do what its own buttons do.
+        IpcHandler {
+            target: "camera"
+            function status(): string { return app.report(); }
+            function press(): string { app.reviewing = false; app.press(); return app.report(); }     // Space
+            function photo(): string { app.reviewing = false; app.setVideo(false); return app.report(); }
+            function video(): string { app.reviewing = false; app.setVideo(true); return app.report(); }
+        }
+
         Item {
             id: app
             anchors.fill: parent
@@ -170,6 +180,18 @@ ShellRoot {
                             settle.start();
                             return;
                         }
+            }
+            // one line for the shell's panel: "<state> <photo|video> <seconds>" (countdown or clip length)
+            function report() {
+                let state = "ready", n = 0;
+                if (quitting) state = "busy";
+                else if (!hasCamera) state = tried ? "nocamera" : "starting";
+                else if (recording) {
+                    state = recorder.recorderState === MediaRecorder.PausedState ? "paused" : "recording";
+                    n = Math.floor(recorder.duration / 1000);
+                } else if (countdown > 0) { state = "countdown"; n = countdown; }
+                else if (video && flipper.running) state = "finishing";
+                return state + " " + (video ? "video" : "photo") + " " + n;
             }
             function press() {
                 if (!hasCamera) return say("No camera found");

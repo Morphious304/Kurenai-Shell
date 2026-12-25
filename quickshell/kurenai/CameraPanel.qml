@@ -3,8 +3,8 @@ import QtQuick
 // Camera panel: opens the KURENAI Camera app and shows what it saved (the folder button: CameraGallery.qml).
 // Opened from the Camera tile in quick settings or:
 //   qs -c kurenai ipc call camera toggle
-// It never touches the camera device itself: the app is its own Quickshell window (System.openCamera),
-// and starting it a second time focuses the window that is already open.
+// It never touches the camera device itself: the app is its own Quickshell window (System.openCamera).
+// While the app is open the panel can use its shutter and switch Photo / Video (CameraRemote.qml).
 // It sits where quick settings sits and is as tall as its content.
 PanelOverlay {
     id: root
@@ -82,15 +82,12 @@ PanelOverlay {
                 }
             }
 
-            // ---- open the app (a filled button: this is the one thing the panel is for) ------------
-            Btn {
+            // ---- open the app, or use the one that is open (CameraRemote.qml) ------------------------
+            CameraRemote {
+                id: remote
                 width: parent.width
-                height: 44
-                center: true
-                checked: true
-                icon: Theme.icons.camera
-                text: "Open camera"
-                onClicked: { System.openCamera(); UiState.cameraPanelOpen = false; }
+                active: root.open
+                onDone: UiState.cameraPanelOpen = false
             }
 
             Text {
@@ -112,7 +109,7 @@ PanelOverlay {
                 visible: active
                 sourceComponent: CameraGallery {
                     // header, open button, tabs, actions and note take about 280 px
-                    gridHeight: Math.max(72, Math.min(216, root.maxBodyH - 280))
+                    gridHeight: Math.max(72, Math.min(216, root.maxBodyH - 280 - Math.max(0, remote.implicitHeight - 44)))
                     onDone: UiState.cameraPanelOpen = false
                 }
             }

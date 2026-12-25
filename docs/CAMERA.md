@@ -27,7 +27,8 @@ kurenai-camera desktop-entry [install|remove]
 
 - **Quick settings > Camera** (the tile to the right of Settings and App colours) opens a small Camera panel in the same spot as quick settings. **Open camera** starts the app, and starting it again focuses the window that is already open.
 - The same panel from the command line: `qs -c kurenai ipc call camera toggle|open|close`. There is no key bound to it by default.
-- The panel only starts the app. The shell never opens the camera device itself, so the shell can run with the camera app closed or not installed. Not installed: Open camera shows a notification with the install command.
+- **While the app is open** the panel can use it: the shutter (**Take photo**, **Record**, **Stop recording**, or cancel a running timer), **Photo / Video**, and **Show window**. It asks the app once a second, only while the panel is open. From a terminal: `kurenai-camera control status|press|photo|video|show`. This reaches the installed app (`qs -c kurenai-camera`), not one started from a repo folder.
+- The shell never opens the camera device itself, so the shell can run with the camera app closed or not installed. Not installed: Open camera shows a notification with the install command.
 - With the glass plugin on, the panel is listed as `kurenai-camera-panel` in `kurenai-glass.lua`.
 
 ### The gallery in the panel

@@ -8,6 +8,8 @@
 #   kurenai-camera desktop-entry [install|remove]
 #   kurenai-camera gallery VERB ...     used by the shell's Camera panel: paths, copy, copy-path, trash, open, reveal.
 #                                       It never starts the camera. Every file must be inside the camera folders.
+#   kurenai-camera control VERB         used by the panel while the app is open: status, press, photo, video, show.
+#                                       Asks the running app; never starts it.
 # Run from inside the app folder (as run.sh) it starts that folder directly, for trying a build before installing it.
 set -u
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"; HERE="$(dirname "$SELF")"
@@ -20,6 +22,34 @@ have() { command -v "$1" >/dev/null 2>&1; }
 stamp() { date +%Y%m%d-%H%M%S; }
 photos_dir() { printf '%s/Kurenai Camera' "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"; }
 videos_dir() { printf '%s/Kurenai Camera' "$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")"; }
+RT="${XDG_RUNTIME_DIR:-/tmp}"; LOCK="$RT/kurenai-camera.lock"   # held for as long as the app is open
+
+# Hyprland with a Lua config reads dispatchers as Lua; the older config takes the classic form.
+focus_window() {
+  have hyprctl || return 1
+  if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]; then
+    hyprctl dispatch 'hl.dsp.focus({ window = "title:^Kurenai Camera$" })' >/dev/null 2>&1
+  else
+    hyprctl dispatch focuswindow "title:^Kurenai Camera$" >/dev/null 2>&1
+  fi
+}
+
+# ---- control: the open app, driven from the shell's Camera panel ----------------------------------------------------
+# Same output shape as gallery: "key=value" lines ending in result=..., exit status always 0.
+control() {
+  local verb="${1:-status}" out
+  case "$verb" in status | press | photo | video | show) ;; *) echo result=badverb; return ;; esac
+  # a free lock means no app: answer without starting anything
+  if ! have flock || flock -n "$LOCK" true 2>/dev/null; then printf 'running=0\nresult=ok\n'; return; fi
+  echo running=1
+  if [ "$verb" = show ]; then focus_window && echo result=ok || echo result=failed; return; fi
+  if out="$(timeout 3 qs -c kurenai-camera ipc call camera "$verb" 2>/dev/null)" &&
+     [[ "$out" =~ ^(starting|nocamera|ready|countdown|recording|paused|finishing|busy)\ (photo|video)\ ([0-9]+)$ ]]; then
+    printf 'state=%s\nmode=%s\nseconds=%s\nresult=ok\n' "${BASH_REMATCH[@]:1}"
+  else
+    echo result=noanswer
+  fi
+}
 
 # ---- gallery: what the shell's Camera panel asks for ----------------------------------------------------------------
 # Output is "key=value" lines ending in result=...; the exit status is always 0 so the panel reads one thing only.
@@ -147,6 +177,7 @@ case "${1:-}" in
   status) status; exit 0 ;;
   desktop-entry) desktop_entry "${2:-install}"; exit 0 ;;
   gallery) shift; gallery "$@"; exit 0 ;;
+  control) shift; control "$@"; exit 0 ;;
 esac
 
 # ---- open it ----
@@ -154,10 +185,10 @@ if [ -f "$HERE/shell.qml" ]; then DIR="$HERE"; RUN=(qs -p "$HERE"); else DIR="$A
 have qs || die "Quickshell (qs) is not installed or not on PATH. Install it first: sudo pacman -S quickshell"
 [ -f "$DIR/shell.qml" ] || die "the camera is not installed ($DIR/shell.qml is missing): run kurenai-camera install"
 
-RT="${XDG_RUNTIME_DIR:-/tmp}"
 if have flock; then   # one camera window at a time
-  exec 9>"$RT/kurenai-camera.lock"
-  flock -n 9 || { have hyprctl && hyprctl dispatch focuswindow "title:^Kurenai Camera$" >/dev/null 2>&1; exit 0; }
+  exec 9>"$LOCK"
+  # a short wait, not -n: the panel's "is it open?" check holds the lock for an instant
+  flock -w 0.3 9 || { focus_window; exit 0; }
 fi
 export KCAM_DIR="$DIR" KCAM_DEV="${KCAM_DEV:-/dev/video0}" KCAM_STATE="$RT/kurenai-camera.controls"
 export KCAM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/kurenai-camera" KCAM_STAGE="$RT/kurenai-camera"
@@ -176,4 +207,5 @@ if have v4l2-ctl; then
   bash "$DIR/kcam-ctl.sh" save "$KCAM_DEV"
   trap 'bash "$DIR/kcam-ctl.sh" restore "$KCAM_DEV"' EXIT
 fi
-if [ "${1:-}" = "--debug" ] || [ -t 1 ]; then "${RUN[@]}"; else "${RUN[@]}" >/dev/null 2>&1; fi
+# 9>&-: what the app starts (a video player, say) must not inherit the lock and keep it after the app has quit
+if [ "${1:-}" = "--debug" ] || [ -t 1 ]; then "${RUN[@]}" 9>&-; else "${RUN[@]}" >/dev/null 2>&1 9>&-; fi

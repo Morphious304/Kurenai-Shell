@@ -4,6 +4,14 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: use the open app from the panel
+
+- With the camera app open, the Camera panel has its shutter (photo, record, stop, cancel timer), Photo / Video and Show window.
+- The app answers on a `camera` IPC target; `kurenai-camera control` is the command behind the buttons.
+- Fixed: starting the camera a second time did not focus the open window with a Lua Hyprland config.
+- Fixed: a program opened from the camera (a video player) could keep the single-instance lock after the app had quit.
+- Update both parts: `bash install.sh`, or `bash bin/kurenai-camera install` for the app alone.
+
 ## Camera: drag files out of the gallery
 - Drag a photo or video from the panel's gallery onto another window (yazi in kitty, a browser upload box) to copy it there. A selected tile drags the whole selection.
 - Panels normally cover the whole screen to catch outside clicks, so a drop could not reach anything. While a file is being dragged, the Camera panel takes the pointer only over itself. Other panels are unchanged.
