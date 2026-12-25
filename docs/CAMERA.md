@@ -5,7 +5,7 @@
 A small camera app in the KURENAI look: photos and video from the built-in camera, a **Minimal** mode and a **Pro** mode. It is its own Quickshell config (`qs -c kurenai-camera`), separate from the shell, and **it is not installed by default**.
 
 > [!NOTE]
-> Written from the app's own source. It has been syntax-checked and its install, refresh and uninstall were run in a throwaway home folder, but the author of this page has **not run the app against a camera**. The behaviour below is what the code does.
+> Written from the app's own source. The camera, the panel and its controls have been reported working on one Arch laptop (Hyprland, Lua config). Other cameras and setups are untested.
 
 ## Install, open, remove
 
@@ -63,7 +63,7 @@ Drag a tile onto another window: yazi in kitty, a browser's upload box, and so o
 | `v4l-utils` | Pro mode: the camera's own controls (`v4l2-ctl`) | no Pro sliders |
 | `ffmpeg` | finishes videos | videos cannot be finished |
 | `libjpeg-turbo` | `jpegtran`: mirrors photos without re-compressing | photos cannot be mirrored |
-| `wl-clipboard` | the Copy button in the photo review | Copy says to install it |
+| `wl-clipboard` | Copy in the photo review and in the panel's gallery | Copy says to install it |
 
 They are listed as optional packages in the installer's Customize screen; they are in no profile.
 
@@ -77,7 +77,7 @@ It looks for a **1280x720** mode at 29 fps or more on the camera. The default de
 - The **logo menu** (click 紅; click it again, click anywhere outside, or press Esc to close it) holds the app's own settings, in five groups: **Shoot** (Timer, Low light, Mirror, Mic), **Appearance** (Grid, Histogram, Wallpaper colours; grid and histogram only show in Pro mode), **Library** (open the photos or videos folder in your file manager), **Camera** (the device, and Reset camera settings) and **Keys**. Like the Pro panel it is as tall as it needs to be and scrolls only when the window is too short. Esc closes the menu before it does anything else.
 - Bottom: the last shot (tap to review it), the shutter, and a **Photos** button (**Last video** in Video mode) that does the same as tapping the last shot.
 - **Pro mode** has three tabs. *Exposure*: auto or manual exposure and shutter, brightness, gamma, backlight compensation, flicker (off, 50 Hz, 60 Hz), low light. *Colour*: white balance (auto or manual temperature), contrast, saturation, hue, sharpness. *Assist*: grid of thirds, histogram, timer, mirror, mic, colours. A control the camera does not have is not shown. "Reset camera settings" returns the sliders to the camera's defaults. The Pro panel is exactly as tall as the open tab needs and sits centred on the right edge; only when the window is too short to show a whole tab does the panel scroll (the tab row stays put, and a thin bar shows where you are).
-- **Review** (open it from the photo strip): Left and Right step through photos, **Delete** moves one to the trash (`gio trash`), **Ctrl+C** copies it to the clipboard, **Esc** or **Space** closes it. A "mirrored copy" is saved as `<name>_mirrored.jpg`; it will not overwrite an existing one.
+- **Review** (open it from the last shot or the **Photos** button): Left and Right step through photos, **Delete** moves one to the trash (`gio trash`), **Ctrl+C** copies it to the clipboard, **Esc** or **Space** closes it. A "mirrored copy" is saved as `<name>_mirrored.jpg`; it will not overwrite an existing one.
 
 ## Where things go
 

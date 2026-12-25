@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # kurenai-settings: opens the KURENAI Settings window (its own Quickshell config, "kurenai-settings").
 # It does not need the KURENAI shell to be running. Everything it does goes through kurenai-ctl / kurenai-conf / kurenai-hypr / kurenai-clip.
-#   kurenai-settings            open the window (if one is already open, nothing new starts and the old one is focused when Hyprland allows)
+#   kurenai-settings            open the window (if one is already open, nothing new starts and the old one is focused)
 #   kurenai-settings --debug    run in this terminal with the live log (to see QML errors)
 set -u
 
@@ -14,7 +14,18 @@ CFG="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/kurenai-settings"
 
 if [ "${1:-}" = "--debug" ]; then exec qs -c kurenai-settings; fi
 
-if qs -c kurenai-settings -n -d >/dev/null 2>&1; then exit 0; fi   # started (or one was already running)
-# a copy is already running: try to bring its window forward (best effort; Hyprland only)
-command -v hyprctl >/dev/null 2>&1 && hyprctl dispatch focuswindow "title:^KURENAI Settings$" >/dev/null 2>&1
+# Already running? Bring its window forward. This is checked first: `qs -n -d` also reports success when it starts nothing.
+# (`ipc show` only succeeds when an instance of this config is running.)
+if qs -c kurenai-settings ipc show >/dev/null 2>&1; then
+  if command -v hyprctl >/dev/null 2>&1; then
+    # Hyprland with a Lua config reads dispatchers as Lua; the older config takes the classic form
+    if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]; then
+      hyprctl dispatch 'hl.dsp.focus({ window = "title:^KURENAI Settings$" })' >/dev/null 2>&1
+    else
+      hyprctl dispatch focuswindow "title:^KURENAI Settings$" >/dev/null 2>&1
+    fi
+  fi
+  exit 0
+fi
+qs -c kurenai-settings -n -d >/dev/null 2>&1 || { msg "the settings window did not start. Run: kurenai-settings --debug"; exit 1; }
 exit 0

@@ -27,6 +27,7 @@ Keyboard: Tab moves between controls (teal ring), Space/Enter activates, Left/Ri
 | Volume / mic / media OSD | watches PipeWire and MPRIS, so your `wpctl`/`playerctl` keys work unchanged | nothing | n/a |
 | Brightness slider + OSD | live: `udevadm monitor` reports every backlight change (Fn keys, `brightnessctl`, auto-dim) | `udevadm` (part of systemd) | slider refreshes twice a second while the panel is open; OSD needs `kurenai-ctl media-binds` |
 | Power menu | `systemctl suspend`; log out, reboot and shut down through `kurenai-session` (closes apps first behind the exit screen, drawn by the shell; else `hyprshutdown`; else Hyprland exit / `systemctl reboot` / `systemctl poweroff`: [EXIT.md](EXIT.md)); your lock tool | a lock tool for the Lock entry | no Lock entry, never assumed |
+| Camera panel (quick settings tile) | launches the optional camera app, uses it while it is open, and shows what it saved: [CAMERA.md](CAMERA.md#from-the-shell) | the camera app (`bash bin/kurenai-camera install`) | Open camera shows the install command |
 
 - **Confirmation:** Log out / Reboot / Shut down need a second click (cancels itself after 10 s). Nothing is pre-focused, so opening the
   menu or pressing Enter on it never runs anything. Nothing runs through `sudo`.

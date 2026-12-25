@@ -4,6 +4,11 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Settings window focus, camera docs
+
+- Fixed: running `kurenai-settings` while the window is open now focuses it.
+- Docs: the Camera panel is now described in the README and PANELS.
+
 ## Camera: use the open app from the panel
 
 - With the camera app open, the Camera panel has its shutter (photo, record, stop, cancel timer), Photo / Video and Show window.
