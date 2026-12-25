@@ -4,7 +4,8 @@ import Quickshell.Io
 import Qt.labs.folderlistmodel
 
 // The mini gallery in the Camera panel: what the camera saved, newest first.
-// Tap selects, Ctrl+tap adds, double-tap opens. Actions: Copy, Copy path, Show in yazi, Delete (to the trash).
+// Tap selects, Ctrl+tap adds, double-tap opens, dragging a tile carries the file (or the selection) to another
+// window as a copy. Actions: Copy, Copy path, Show in yazi, Delete (to the trash).
 // There is no Cut button on purpose: the clipboard list says which files, not "move them", and yazi
 // copies when pasting from the clipboard. Move files inside yazi (Show in yazi, then x and p).
 // Every file action goes through `kurenai-camera gallery ...`, which only touches files inside the camera folders.
@@ -23,6 +24,7 @@ Column {
     readonly property var selectedPaths: Object.keys(selected)
     property string note: ""
     property bool warn: false
+    property bool dragging: false       // a file is on its way to another window (the panel lets the pointer through)
 
     readonly property var files: models.count > 0 ? models.object : null
     readonly property int total: files ? files.count : 0
@@ -36,6 +38,12 @@ Column {
         + 'grep -q "^  gallery)" "$k" || { echo result=old; exit 0; }; exec "$k" gallery "$@"'
 
     function fileUrl(p) { return p ? "file://" + encodeURI(p).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""; }
+
+    // what a drag carries: the whole selection if the dragged file is part of it, otherwise just that file
+    function uriList(path) {
+        const paths = selected[path] === true ? selectedPaths : [path];
+        return paths.map(p => "file://" + p.split("/").map(encodeURIComponent).join("/")).join("\r\n") + "\r\n";
+    }
 
     function when(name) {               // KV_2026-12-24_14-03-11.mp4 -> "24 Dec 14:03"
         const m = name.match(/_(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/);
@@ -94,8 +102,7 @@ Column {
         } else if (verb === "copy") {
             if (r.yazi !== "1") say(noYazi + "\nsudo pacman -S yazi (other apps can still paste the copy)", true);
             else if (r.native === "1") say("Copied " + many + ". In yazi (in kitty), press Ctrl+Shift+V to paste.", false);
-            else if (r.key === "1") say("Copied " + many + ". Paste in yazi with your clipboard-paste key.", false);
-            else say("Copied " + many + ". This setup can't paste it into yazi yet: update yazi and use kitty (see docs/CAMERA.md).", true);
+            else say("Copied " + many + ". To paste into yazi it needs to be 26.8.15 or newer, inside kitty 0.44.1 or newer.", true);
         } else if (verb === "copy-path") {
             say(amount === 1 ? "Path copied." : amount + " paths copied.", false);
         } else if (verb === "trash") {
@@ -179,6 +186,18 @@ Column {
                 readonly property bool picked: gallery.selected[filePath] === true
                 width: grid.cellWidth
                 height: grid.cellHeight
+
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction            // never move the camera's own files
+                Drag.mimeData: ({ "text/uri-list": gallery.uriList(cell.filePath) })
+                Drag.imageSource: gallery.tab === "photos" ? gallery.fileUrl(cell.filePath) : ""
+                Drag.imageSourceSize: Qt.size(96, 72)
+                Drag.active: drag.active
+                Drag.onDragStarted: gallery.dragging = true
+                // the result is not looked at: Qt reported "not accepted" for drops that did arrive
+                Drag.onDragFinished: gallery.dragging = false
+                Component.onDestruction: if (drag.active) gallery.dragging = false
+                DragHandler { id: drag; target: null }
 
                 Rectangle {
                     anchors { fill: parent; margins: 3 }
@@ -316,7 +335,7 @@ Column {
             wrapMode: Text.Wrap
             text: gallery.note !== "" ? gallery.note
                 : gallery.selectedPaths.length > 1 ? gallery.selectedPaths.length + " selected. Delete moves to the trash."
-                : "Tap to select, Ctrl+tap for more, double-tap to open."
+                : "Tap to select, Ctrl+tap for more, double-tap to open, or drag out to copy."
             textFormat: Text.PlainText
             font.family: Theme.fontUi
             font.pixelSize: Theme.fsSmall

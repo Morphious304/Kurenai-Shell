@@ -23,6 +23,12 @@ PanelWindow {
     property string layerName: "kurenai-panel"
     signal dismissed()
 
+    // true = only the panel itself takes the pointer; everything outside goes to the windows underneath.
+    // Needed while a file is dragged out: this surface covers the screen, so the drop could not reach them.
+    property bool passThrough: false
+    mask: passThrough ? cardRegion : null           // null = the whole surface, as always
+    readonly property Region cardRegion: Region { item: holder }
+
     default property alias content: holder.data
 
     screen: Compositor.focusedScreen

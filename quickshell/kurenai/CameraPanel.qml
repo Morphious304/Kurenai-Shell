@@ -14,6 +14,7 @@ PanelOverlay {
     docked: Config.quickSettingsDocked && !Compositor.fullscreen
     layerName: "kurenai-camera-panel"
     onDismissed: UiState.cameraPanelOpen = false
+    passThrough: galleryLoader.item ? galleryLoader.item.dragging : false     // drag-out from the gallery
 
     property string view: "camera"          // "camera" | "gallery"
     onOpenChanged: if (open) view = "camera"
@@ -105,6 +106,7 @@ PanelOverlay {
 
             // ---- the gallery: only exists while it is shown ------------------------------------------
             Loader {
+                id: galleryLoader
                 width: parent.width
                 active: root.visible && root.view === "gallery"
                 visible: active

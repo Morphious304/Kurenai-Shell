@@ -47,9 +47,11 @@ There is **no Cut button**: the clipboard list only says which files, not "move 
 
 Yazi's own `p` pastes only what was yanked inside yazi. For what the gallery copied, open yazi **in kitty**, go to the folder you want and press **Ctrl+Shift+V** (kitty's normal paste). This is built into yazi 26.8.15 and newer with kitty 0.44.1 and newer: no plugin is needed. The files are copied, not moved.
 
-In another terminal, or with an older yazi, you need a clipboard plugin and a key that runs it, for example the third-party [clipboard.yazi](https://github.com/XYenon/clipboard.yazi). It is code from someone else that runs inside yazi, and KURENAI does not install it. Newer yazi has its own plugin called `clipboard` and warns about another one with that name, so install it in a folder with a different name and use that name in `keymap.toml`. The panel looks for whatever name your key uses.
+In another terminal, or with an older yazi, this paste does not work. The panel says so after Copy, or says that yazi is missing.
 
-After Copy, the panel tells you which of the two applies, or that yazi is missing.
+### Dragging files out
+
+Drag a tile onto another window: yazi in kitty, a browser's upload box, and so on. It always copies. If the tile is part of a selection, the whole selection goes. While you drag, the panel lets the pointer through everywhere outside itself; the panel stays open afterwards. You cannot drop onto a window that the panel itself covers.
 
 ## What it needs
 

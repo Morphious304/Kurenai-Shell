@@ -4,6 +4,12 @@
 
 Newest first. Only user-visible changes and fixes.
 
+## Camera: drag files out of the gallery
+- Drag a photo or video from the panel's gallery onto another window (yazi in kitty, a browser upload box) to copy it there. A selected tile drags the whole selection.
+- Panels normally cover the whole screen to catch outside clicks, so a drop could not reach anything. While a file is being dragged, the Camera panel takes the pointer only over itself. Other panels are unchanged.
+- Removed the yazi clipboard-plugin check and its warning: current yazi in kitty pastes with Ctrl+Shift+V by itself.
+- The drag mechanism was tried on a real machine with a separate test script (window and panel). The gallery version of it has only run in a sandbox.
+
 ## Camera: pasting into yazi without a plugin
 - Fixed: the gallery only recognised a yazi clipboard plugin in a folder called `clipboard.yazi`. Newer yazi has its own plugin of that name and warns about another one, and renaming it made the panel say it was missing. Any name your keymap uses now counts.
 - New yazi (26.8.15+) in kitty (0.44.1+) needs no plugin: the panel now says to press **Ctrl+Shift+V** in yazi. Setup and the older way: docs/CAMERA.md, "Pasting into yazi".
